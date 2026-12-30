@@ -92,12 +92,12 @@ describe("installProgressDetail", () => {
       "DUNE_GAME_ASSETS_LOAD=1/11 seabass-server.tar",
       ">>> docker load -i /srv/dune/server/images/seabass-server.tar",
       "DUNE_GAME_ASSETS_LOAD=4/11 gateway.tar"
-    ])).toBe("Loading images 4 of 11");
+    ])).toBe("Loading Images 4 of 11");
   });
 
   it("ignores the redraw noise docker load surrounds it with", () => {
     // Everything else on these lines strips down to nothing.
-    expect(installProgressDetail(["DUNE_GAME_ASSETS_LOAD=2/3 x.tar", "[1A[2K", ""])).toBe("Loading images 2 of 3");
+    expect(installProgressDetail(["DUNE_GAME_ASSETS_LOAD=2/3 x.tar", "[1A[2K", ""])).toBe("Loading Images 2 of 3");
   });
 
   it("names the phase while nothing is counting yet", () => {
@@ -115,7 +115,7 @@ describe("installProgressDetail", () => {
       "DUNE_GAME_ASSETS_PHASE=Downloading game files",
       "DUNE_GAME_ASSETS_PHASE=Loading images",
       "DUNE_GAME_ASSETS_LOAD=3/11 gateway.tar"
-    ])).toBe("Loading images 3 of 11");
+    ])).toBe("Loading Images 3 of 11");
   });
 
   it("falls back to a later phase after the last image loads", () => {

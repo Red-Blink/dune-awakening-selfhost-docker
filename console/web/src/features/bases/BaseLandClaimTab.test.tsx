@@ -66,7 +66,7 @@ describe("BaseLandClaimTab", () => {
 
     expect(screen.getByText("459")).toBeInTheDocument();
     expect(screen.getByLabelText("Existing segment 1, 0")).toBeInTheDocument();
-    expect(screen.queryByText(/Loading land claim/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Loading Land Claim/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reloading land claim" })).toBeDisabled();
 
     await act(async () => finishReload({ ...claim, segmentCount: 2 }));
@@ -164,5 +164,19 @@ describe("BaseLandClaimTab", () => {
     expect(screen.queryByLabelText("Add segment 2, 0")).not.toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("Remove selected segment 1, 0"));
     expect(screen.getByLabelText("Add segment 1, 0")).toBeInTheDocument();
+  });
+});
+
+describe("BaseLandClaimTab on the Bases page", () => {
+  it("adds a segment and a level with the same confirmation and payload", async () => {
+    vi.mocked(basesApi.landClaim).mockResolvedValue(claim);
+    vi.mocked(basesApi.updateLandClaim).mockResolvedValue({ supported: true, backupCreated: true, result: { ...claim, ok: true, added: 1, verticalChanged: true, verticalLevel: 2 } } as never);
+    const props = renderEditor({ page: true });
+    fireEvent.click(await screen.findByRole("button", { name: "Add segment 2, 0" }));
+    expect(screen.getByRole("button", { name: "Lower Level" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Raise Level" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply Land Claim" }));
+    await waitFor(() => expect(basesApi.updateLandClaim).toHaveBeenCalledWith("31573", [{ x: 2, y: 0 }], 2));
+    expect(props.confirmAction).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ warning: expect.stringContaining("database backup first") }));
   });
 });

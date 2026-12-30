@@ -1,5 +1,8 @@
+import { errorText } from "../../lib/display";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Boxes, ChevronDown, ChevronRight, LayoutGrid, List, Plus, Trash2, TriangleAlert, X } from "lucide-react";
+import { Boxes, ChevronDown, ChevronRight, LayoutGrid, List, Plus, Trash2, TriangleAlert, X, Info, Archive } from "lucide-react";
+import { Empty, MenuButton, SearchExpand, Segments } from "../../spatial";
+import { SlotBoard } from "../inventory/SlotBoard";
 import {
   CatalogItemThumb,
   ItemCatalogCombobox,
@@ -36,6 +39,8 @@ type BaseInventoryTabProps = {
   // Shape copied from BasePermissionsTab, which is what BasesPanel actually
   // passes -- it carries `warning`, which the non-storage delete needs.
   confirmAction: (message: string, options?: { title?: string; confirmLabel?: string; warning?: string; danger?: boolean; details?: { label: string; value: string; tone?: "accent" | "success" | "danger" }[] }) => Promise<boolean>;
+  // The Bases page: slots of one container at a time instead of the card list.
+  board?: boolean;
 };
 
 // Preserve bulk restocking for stackable items. Gear and items without a
@@ -53,17 +58,17 @@ const ITEM_PREVIEW_LIMIT = 25;
 type GroupFilter = BaseInventoryGroupKey | "all";
 type ViewMode = "items" | "containers";
 
-function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
-
 // Falls back to the type when a placeable has never been renamed in-game --
 // the backend returns "" rather than the game's '##'-prefixed default.
 function containerLabel(container: { name: string; typeName: string; placeableId: string }) {
   return container.name || `${container.typeName} #${container.placeableId}`;
 }
 
-export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: BaseInventoryTabProps) {
+export function BaseInventoryTab({ baseId, baseName, onError, confirmAction, board = false }: BaseInventoryTabProps) {
+  // On the board a container's slots show in place; its dialog only opens to work in it.
+  const [managing, setManaging] = useState(false);
+  const [boardFilter, setBoardFilter] = useState("");
+  const [everything, setEverything] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [data, setData] = useState<BaseInventory | null>(null);
@@ -620,8 +625,9 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
 
   // Matches ConfirmDialog: Escape closes, and focus moves to the close button
   // so the overlay is reachable without a mouse.
+  const dialogOpen = Boolean(openContainer) && (!board || everything || managing);
   useEffect(() => {
-    if (!openContainer) return undefined;
+    if (!dialogOpen) return undefined;
     closeContentsRef.current?.focus();
     function closeOnEscape(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
@@ -630,11 +636,23 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
       // it, losing the operator's place. When a second modal is stacked on
       // top, let it take the key and leave this one open.
       if (document.querySelectorAll(".confirm-modal").length > 1) return;
-      setContentsFor("");
+      closeContents();
     }
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [openContainer]);
+  }, [dialogOpen]);
+
+  // The board always shows a container: the fullest one until another is picked.
+  useEffect(() => {
+    if (!board || everything || !data?.supported || (contentsFor && data.containers.some((entry) => entry.placeableId === contentsFor))) return;
+    const first = [...data.containers].sort((a, b) => Number(b.group === "storage") - Number(a.group === "storage") || b.usedSlots - a.usedSlots)[0];
+    if (first) setContentsFor(first.placeableId);
+  }, [board, everything, data, contentsFor]);
+
+  function closeContents() {
+    if (board && !everything) { setManaging(false); setAddOpen(false); setSelectedSlotId(""); setDestructiveControlsVisible(false); return; }
+    setContentsFor("");
+  }
 
   function applySearch(next: string) {
     setSubmittedQ(next);
@@ -1055,7 +1073,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
   }
 
   if (loading) {
-    return <p className="muted" role="status">Loading base inventory…</p>;
+    return <p className="muted loading-dots" role="status">Loading Base Inventory</p>;
   }
   if (loadError) {
     return <p className="bases-permissions-error" role="alert">
@@ -1081,252 +1099,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
   const volumePercent = totals.maxVolume > 0 ? Math.round((totals.currentVolume / totals.maxVolume) * 100) : 0;
   const visibleItems = showAllItems ? items : items.slice(0, ITEM_PREVIEW_LIMIT);
 
-  return (
-    <div className="bases-inventory" onClick={(event) => event.stopPropagation()}>
-      <div className="bases-tab-body">
-        {/* Stated before the data rather than after it: it governs how to read
-            everything below, and at the foot of a 27-card list it was never
-            seen.
-
-            CORRECTED 2026-08-19 (real drift caught during a documentation
-            review, see docs/console/base-inventory.md's "Deletion does not
-            require a stopped map" section): this copy previously said
-            deletion required a stopped map, which stopped being true when
-            baseContainerDeleteSafety's map-liveness check was removed
-            earlier this same session -- deletion, Give, and Fill are all
-            equally unaffected by whether the map is running today. */}
-        <p className="bases-inventory-note muted">
-          A database snapshot, not a live view. Adding an item via "Add Item to Container" requires the owning map to be safely stopped first; Give, Fill, and deletion do not, but none of these changes are reflected in-game until the Survival server restarts.
-        </p>
-
-        {/* summary-stats/summary-stat are the app's stat tiles, shared with
-            the player summary, so these read as boxes like everywhere else. */}
-        <dl className="bases-inventory-totals summary-stats">
-          <div className="summary-stat"><dt>Items</dt><dd>{totals.items.toLocaleString()}</dd></div>
-          <div className="summary-stat"><dt>Distinct</dt><dd>{totals.distinct.toLocaleString()}</dd></div>
-          <div className="summary-stat"><dt>Containers</dt><dd>{totals.containers.toLocaleString()}</dd></div>
-          <div className="summary-stat"><dt>Slots used</dt><dd>{totals.maxSlots > 0 ? `${slotPercent}%` : "—"}</dd></div>
-          <div className="summary-stat">
-            <dt>{totals.volumeComplete === false ? "Known volume" : "Volume used"}</dt>
-            <dd>{totals.maxVolume > 0 ? `${totals.volumeComplete === false ? "≥" : ""}${volumePercent}%` : "—"}</dd>
-          </div>
-        </dl>
-
-        <div className="bases-inventory-controls">
-          <div className="bases-inventory-groups" role="group" aria-label="Filter by container group">
-            <button
-              className={`bases-inventory-chip${group === "all" ? " active" : ""}`}
-              aria-pressed={group === "all"}
-              onClick={() => { setGroup("all"); setShowAllItems(false); }}
-            >All</button>
-            {data.groups.filter((entry) => entry.containerCount > 0).map((entry) => (
-              <button
-                key={entry.key}
-                className={`bases-inventory-chip${group === entry.key ? " active" : ""}`}
-                aria-pressed={group === entry.key}
-                onClick={() => { setGroup(entry.key); setShowAllItems(false); }}
-              >{entry.name} <span className="bases-inventory-chip-count">{entry.containerCount}</span></button>
-            ))}
-          </div>
-          <div className="bases-inventory-views" role="group" aria-label="Inventory view">
-            <button
-              className={`bases-inventory-view${view === "items" ? " active" : ""}`}
-              aria-pressed={view === "items"}
-              onClick={() => setView("items")}
-            >Items</button>
-            <button
-              className={`bases-inventory-view${view === "containers" ? " active" : ""}`}
-              aria-pressed={view === "containers"}
-              onClick={() => setView("containers")}
-            >Containers</button>
-          </div>
-        </div>
-
-        <div className="bases-inventory-search">
-          <input
-            value={q}
-            aria-label="Filter base inventory"
-            placeholder={view === "items" ? "Filter items…" : "Filter containers…"}
-            onChange={(event) => setQ(event.target.value)}
-            onKeyDown={(event) => { if (event.key === "Enter") applySearch(q); }}
-          />
-          <button onClick={() => applySearch(q)}>Search</button>
-          <button onClick={() => { setQ(""); applySearch(""); }}>Clear</button>
-        </div>
-
-        {view === "items"
-          ? <div className="bases-inventory-items">
-              {!items.length
-                ? <p className="muted">{term || group !== "all" ? "No items match this filter." : "No stored items at this base."}</p>
-                : <>
-                    <div className="bases-inventory-item-head">
-                      <span /><span>Item</span><span>Qty</span><span>Containers</span>
-                    </div>
-                    {visibleItems.map((item) => {
-                      const open = expandedItem === item.templateId;
-                      return (
-                        <div key={item.templateId}>
-                          <button
-                            className="bases-inventory-item-row"
-                            aria-expanded={open}
-                            onClick={() => setExpandedItem(open ? "" : item.templateId)}
-                          >
-                            <span aria-hidden="true">{open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</span>
-                            <span className="bases-inventory-item-name">
-                              <img src={item.image} alt="" aria-hidden="true" />
-                              {item.name}
-                            </span>
-                            <span className="bases-inventory-qty">{item.quantity.toLocaleString()}</span>
-                            <span className="bases-inventory-count">{item.containerCount}</span>
-                          </button>
-                          {open && <div className="bases-inventory-breakdown">
-                            {item.containers.map((holder) => (
-                              <div key={holder.placeableId}>
-                                <span>{containerLabel(holder)}</span>
-                                <span className="bases-inventory-breakdown-actions">
-                                  {holder.quantity.toLocaleString()}
-                                  {/* Same label and icon as the container
-                                      cards': one action, one name for it,
-                                      wherever a container is listed. */}
-                                  <button
-                                    className="bases-inventory-view-contents compact"
-                                    onClick={() => setContentsFor(holder.placeableId)}
-                                  >
-                                    <Boxes size={13} aria-hidden="true" />
-                                    View Contents
-                                  </button>
-                                </span>
-                              </div>
-                            ))}
-                          </div>}
-                        </div>
-                      );
-                    })}
-                    {items.length > ITEM_PREVIEW_LIMIT && <button
-                      className="bases-inventory-show-all"
-                      onClick={() => setShowAllItems(!showAllItems)}
-                    >{showAllItems ? "Show fewer items" : `Show all ${items.length.toLocaleString()} items`}</button>}
-                  </>}
-            </div>
-          : <div className="bases-inventory-containers">
-              {!containers.length
-                ? <p className="muted">{term || group !== "all" ? "No containers match this filter." : "No storage at this base."}</p>
-                : data.groups.filter((entry) =>
-                    containers.some((container) => container.group === entry.key)).map((entry) => {
-                  const owned = containers.filter((container) => container.group === entry.key);
-                  // Distinct templates, not a total quantity: the summary tile
-                  // above already gives the base-wide count, and a group's
-                  // total is dominated by whichever stack happens to be
-                  // largest (one Solari stack buries everything else).
-                  const distinct = new Set(
-                    owned.flatMap((container) => container.items.map((stack) => stack.templateId))).size;
-                  return (
-                    <section key={entry.key}>
-                      <div className="bases-inventory-group-head">
-                        <h4>{entry.name}</h4>
-                        <span className="muted">
-                          {owned.length.toLocaleString()} {owned.length === 1 ? "container" : "containers"}
-                          {" · "}
-                          {distinct.toLocaleString()} distinct
-                        </span>
-                      </div>
-                      {/* Same card vocabulary as Power and Water -- the amber
-                          bordered group and the rule-separated definition list
-                          -- rather than a bespoke one, so the four tabs read
-                          as one panel. */}
-                      <div className="bases-card-grid bases-inventory-cards">
-                        {owned.map((container) => {
-                          const percent = container.maxSlots > 0
-                            ? Math.round((container.usedSlots / container.maxSlots) * 100)
-                            : 0;
-                          // maxVolume is 0 on a schema without volume tracking
-                          // (issue #356) -- the row is withheld entirely
-                          // rather than shown as a misleading 0/0 or 0%.
-                          const volumePercent = container.maxVolume > 0
-                            ? Math.round((container.currentVolume / container.maxVolume) * 100)
-                            : 0;
-                          return (
-                            <div className="bases-card" key={container.placeableId}>
-                              <div className="bases-inventory-card-head">
-                                <GamePicture src={placeablePicture(container.buildingType)} />
-                                <div className="bases-inventory-card-head-text">
-                                  <div className="bases-card-title">
-                                    {container.name || container.typeName}
-                                  </div>
-                                  {/* The type sits under the name rather than in a
-                                      labelled row. When a container has no custom
-                                      name the title is already the type, so the
-                                      subtitle carries only the id -- most
-                                      containers on a real base are unnamed. */}
-                                  <p className="bases-inventory-card-subtitle">
-                                    {container.name
-                                      ? `${container.typeName} · #${container.placeableId}`
-                                      : `#${container.placeableId}`}
-                                  </p>
-                                </div>
-                              </div>
-                              <dl className="bases-card-stats">
-                                <dt>Slots Used</dt>
-                                <dd>
-                                  <div className="progress-row">
-                                    <div className="progress-track">
-                                      <div className="progress-fill" style={{ width: `${Math.min(100, percent)}%` }} />
-                                    </div>
-                                    <span>{container.usedSlots.toLocaleString()} / {container.maxSlots.toLocaleString()}</span>
-                                  </div>
-                                </dd>
-                                {container.maxVolume > 0 && <>
-                                  <dt>{container.volumeComplete === false ? "Known Volume" : "Volume Used"}</dt>
-                                  <dd>
-                                    <div className="progress-row">
-                                      <div className="progress-track">
-                                        <div className="progress-fill" style={{ width: `${Math.min(100, volumePercent)}%` }} />
-                                      </div>
-                                      <span>{container.volumeComplete === false ? "≥" : ""}{container.currentVolume.toFixed(1)} / {container.maxVolume.toFixed(1)}</span>
-                                    </div>
-                                  </dd>
-                                </>}
-                                <dt>Items</dt>
-                                <dd>{container.itemCount.toLocaleString()}</dd>
-                                {/* Label hidden but not removed: the row keeps
-                                    the same height as every other stat, and
-                                    the button below already says what it is. */}
-                                <dt className="bases-inventory-spacer-label" aria-hidden="true">Contents</dt>
-                                <dd>
-                                  {/* Always a real button, even for an empty container
-                                      (issue #347's own manual UI review) -- an empty
-                                      Storage container is exactly the case an operator
-                                      most needs to open, to Give/Fill something into it.
-                                      The old "Empty" bare-text state had no click target
-                                      at all, making an empty container permanently
-                                      unreachable through this card. */}
-                                  <button
-                                    className="bases-inventory-view-contents"
-                                    onClick={() => setContentsFor(container.placeableId)}
-                                  >
-                                    <Boxes size={14} aria-hidden="true" />
-                                    View Contents
-                                    {/* "distinct", never "stacks": the backend merges rows
-                                        of the same template, so this is below usedSlots
-                                        whenever a template occupies more than one slot
-                                        (8 slots collapsing to 3 templates is common). */}
-                                    <span className="muted">
-                                      {container.items.length > 0 ? `${container.items.length.toLocaleString()} distinct` : "Empty"}
-                                    </span>
-                                  </button>
-                                </dd>
-                              </dl>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </section>
-                  );
-                })}
-            </div>}
-      </div>
-
-      {openContainer && createPortal(<div ref={modalFocus} className="modal-overlay" role="presentation" onMouseDown={() => setContentsFor("")}>
+  const contentsDialog = openContainer && dialogOpen && createPortal(<div ref={modalFocus} className="modal-overlay" role="presentation" onMouseDown={() => closeContents()}>
         <section
           className="confirm-modal bases-inventory-contents-modal"
           role="dialog"
@@ -1356,7 +1129,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
                   onClick={() => setContentsView("grid")}
                 ><LayoutGrid size={14} aria-hidden="true" /> Grid</button>
               </div>
-              <button ref={closeContentsRef} className="icon-action" aria-label="Close contents" onClick={() => setContentsFor("")}>
+              <button ref={closeContentsRef} className="icon-action" aria-label="Close contents" onClick={() => closeContents()}>
                 <X size={18} />
               </button>
             </div>
@@ -1377,7 +1150,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
             <div><dt>Distinct</dt><dd>{openContainer.items.length.toLocaleString()}</dd></div>
           </dl>
 
-          {slotsLoading && <p className="muted" role="status">Loading slots…</p>}
+          {slotsLoading && <p className="muted loading-dots" role="status">Loading Slots</p>}
           {slotsError && <p className="bases-permissions-error" role="alert">
             {slotsError} <button onClick={() => void loadSlots(contentsFor)}>Retry</button>
           </p>}
@@ -1831,10 +1604,292 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
                   onClick={() => openAddPanel()}
                 ><Plus size={14} aria-hidden="true" /> Add Item</button>
               : <span />}
-            <button onClick={() => setContentsFor("")}>Close</button>
+            <button onClick={() => closeContents()}>Close</button>
           </div>}
         </section>
-      </div>, document.body)}
+      </div>, document.body);
+
+  if (board && !everything) {
+    const groups = data.groups.filter((entry) => entry.containerCount > 0);
+    if (!openContainer || !groups.length) return <Empty icon={Archive} title="No Storage at This Base">Containers appear here once they are built.</Empty>;
+    const inGroup = data.containers.filter((entry) => entry.group === openContainer.group);
+    const manage = (next?: () => void) => { setManaging(true); next?.(); };
+    const busy = slotsLoading && !slots;
+    return <div className="sp-store">
+      <div className="sp-flex between">
+        <div className="sp-flex"><Segments label="Containers" value={openContainer.group} items={groups.map((entry) => ({ id: entry.key, label: entry.name }))}
+          onChange={(next) => { const first = data.containers.filter((entry) => entry.group === next).sort((a, b) => b.usedSlots - a.usedSlots)[0]; if (first) setContentsFor(first.placeableId); }} />
+          {inGroup.length > 1 && <MenuButton className="sm" text={containerLabel(openContainer)} label="Container" items={inGroup.map((entry) => ({ label: containerLabel(entry), note: `${entry.usedSlots} of ${entry.maxSlots} slots used`, checked: entry.placeableId === openContainer.placeableId, run: () => setContentsFor(entry.placeableId) }))} />}</div>
+        <div className="sp-flex"><SearchExpand label="Filter Items" width={200} value={boardFilter} onChange={setBoardFilter} />
+          {openContainer.group === "storage" && <button type="button" className="sp-btn" disabled={!giveFillAllowed && !addAllowed} title={addUnavailableReason && !giveFillAllowed ? addUnavailableReason : undefined} onClick={() => manage(addAllowed ? openAddPanel : toggleDestructiveControlsVisible)}><Plus size={16} aria-hidden="true" />Add Item</button>}
+          <MenuButton text="Inventory Options" label="Inventory Options" items={[{ label: "Open Container", icon: Boxes, note: "Give, fill and delete several", run: () => manage() }, { label: "All Items and Containers", icon: List, run: () => { setContentsFor(""); setEverything(true); } }]} /></div>
+      </div>
+      {slotsError && <p className="sp-note bad" role="alert">{slotsError} <button type="button" className="sp-btn sm" onClick={() => void loadSlots(contentsFor)}>Retry</button></p>}
+      {!managing && deleteNotice && <p className="muted" role="status">{deleteNotice}</p>}
+      {!managing && deleteError && <p className="sp-note bad" role="alert">{deleteError}</p>}
+      {busy && <p className="muted loading-dots" role="status">Loading Slots</p>}
+      {slots && slots.found === false && <p className="muted" role="status">{slots.reason || "That container is no longer at this base."}</p>}
+      {slots?.found && slots.inventories.map((inventory) => {
+        const { cells, overflow } = layoutSlots(inventory);
+        // Slots without a place, and containers too large to draw, follow in order.
+        const shown = [...cells.slice(0, inventory.maxSlots <= GRID_CELL_CAP ? cells.length : 0), ...(inventory.maxSlots <= GRID_CELL_CAP ? overflow : inventory.slots)];
+        return <SlotBoard key={inventory.inventoryId} cells={shown.map((slot) => slot && { ...slot, image: imagesByTemplate.get(slot.templateId) || "" })} label={`${inventory.usedSlots} of ${inventory.maxSlots} slots used`} filter={boardFilter}
+          onEmpty={addAllowed && !containerFull ? () => manage(openAddPanel) : undefined}
+          menu={(slot) => [{ label: "Show Details", icon: Info, note: "Grade, durability and partial removal", run: () => manage(() => { selectSlot(slot); selectSlotForGiveFill(slot); }) }, "-",
+            { label: "Delete Stack", icon: Trash2, danger: true, disabled: !deleteAllowed || deletingItemId === slot.itemId, title: deleteUnavailableReason || undefined, run: () => void deleteSlot(slot, slot.quantity, containerLabel(openContainer)) }]} />;
+      })}
+      <p className="muted sp-small"><strong className="sp-num">{openContainer.usedSlots.toLocaleString()}</strong> of {openContainer.maxSlots.toLocaleString()} slots used{openContainer.maxVolume > 0 && <span className="sp-num"> · {openContainer.volumeComplete === false ? "≥" : ""}{openContainer.currentVolume.toFixed(1)} / {openContainer.maxVolume.toFixed(1)} volume</span>}</p>
+      {contentsDialog}
+    </div>;
+  }
+
+  return (
+    <div className="bases-inventory" onClick={(event) => event.stopPropagation()}>
+      <div className="bases-tab-body">
+        {board && <button type="button" className="sp-btn sm" onClick={() => setEverything(false)}>Back to Slots</button>}
+        {/* Stated before the data rather than after it: it governs how to read
+            everything below, and at the foot of a 27-card list it was never
+            seen.
+
+            CORRECTED 2026-08-19 (real drift caught during a documentation
+            review, see docs/console/base-inventory.md's "Deletion does not
+            require a stopped map" section): this copy previously said
+            deletion required a stopped map, which stopped being true when
+            baseContainerDeleteSafety's map-liveness check was removed
+            earlier this same session -- deletion, Give, and Fill are all
+            equally unaffected by whether the map is running today. */}
+        <p className="bases-inventory-note muted">
+          A database snapshot, not a live view. Adding an item via "Add Item to Container" requires the owning map to be safely stopped first; Give, Fill, and deletion do not, but none of these changes are reflected in-game until the Survival server restarts.
+        </p>
+
+        {/* summary-stats/summary-stat are the app's stat tiles, shared with
+            the player summary, so these read as boxes like everywhere else. */}
+        <dl className="bases-inventory-totals summary-stats">
+          <div className="summary-stat"><dt>Items</dt><dd>{totals.items.toLocaleString()}</dd></div>
+          <div className="summary-stat"><dt>Distinct</dt><dd>{totals.distinct.toLocaleString()}</dd></div>
+          <div className="summary-stat"><dt>Containers</dt><dd>{totals.containers.toLocaleString()}</dd></div>
+          <div className="summary-stat"><dt>Slots used</dt><dd>{totals.maxSlots > 0 ? `${slotPercent}%` : "—"}</dd></div>
+          <div className="summary-stat">
+            <dt>{totals.volumeComplete === false ? "Known volume" : "Volume used"}</dt>
+            <dd>{totals.maxVolume > 0 ? `${totals.volumeComplete === false ? "≥" : ""}${volumePercent}%` : "—"}</dd>
+          </div>
+        </dl>
+
+        <div className="bases-inventory-controls">
+          <div className="bases-inventory-groups" role="group" aria-label="Filter by container group">
+            <button
+              className={`bases-inventory-chip${group === "all" ? " active" : ""}`}
+              aria-pressed={group === "all"}
+              onClick={() => { setGroup("all"); setShowAllItems(false); }}
+            >All</button>
+            {data.groups.filter((entry) => entry.containerCount > 0).map((entry) => (
+              <button
+                key={entry.key}
+                className={`bases-inventory-chip${group === entry.key ? " active" : ""}`}
+                aria-pressed={group === entry.key}
+                onClick={() => { setGroup(entry.key); setShowAllItems(false); }}
+              >{entry.name} <span className="bases-inventory-chip-count">{entry.containerCount}</span></button>
+            ))}
+          </div>
+          <div className="bases-inventory-views" role="group" aria-label="Inventory view">
+            <button
+              className={`bases-inventory-view${view === "items" ? " active" : ""}`}
+              aria-pressed={view === "items"}
+              onClick={() => setView("items")}
+            >Items</button>
+            <button
+              className={`bases-inventory-view${view === "containers" ? " active" : ""}`}
+              aria-pressed={view === "containers"}
+              onClick={() => setView("containers")}
+            >Containers</button>
+          </div>
+        </div>
+
+        <div className="bases-inventory-search">
+          <input
+            value={q}
+            aria-label="Filter base inventory"
+            placeholder={view === "items" ? "Filter items…" : "Filter containers…"}
+            onChange={(event) => setQ(event.target.value)}
+            onKeyDown={(event) => { if (event.key === "Enter") applySearch(q); }}
+          />
+          <button onClick={() => applySearch(q)}>Search</button>
+          <button onClick={() => { setQ(""); applySearch(""); }}>Clear</button>
+        </div>
+
+        {view === "items"
+          ? <div className="bases-inventory-items">
+              {!items.length
+                ? <p className="muted">{term || group !== "all" ? "No items match this filter." : "No stored items at this base."}</p>
+                : <>
+                    <div className="bases-inventory-item-head">
+                      <span /><span>Item</span><span>Qty</span><span>Containers</span>
+                    </div>
+                    {visibleItems.map((item) => {
+                      const open = expandedItem === item.templateId;
+                      return (
+                        <div key={item.templateId}>
+                          <button
+                            className="bases-inventory-item-row"
+                            aria-expanded={open}
+                            onClick={() => setExpandedItem(open ? "" : item.templateId)}
+                          >
+                            <span aria-hidden="true">{open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</span>
+                            <span className="bases-inventory-item-name">
+                              <img src={item.image} alt="" aria-hidden="true" />
+                              {item.name}
+                            </span>
+                            <span className="bases-inventory-qty">{item.quantity.toLocaleString()}</span>
+                            <span className="bases-inventory-count">{item.containerCount}</span>
+                          </button>
+                          {open && <div className="bases-inventory-breakdown">
+                            {item.containers.map((holder) => (
+                              <div key={holder.placeableId}>
+                                <span>{containerLabel(holder)}</span>
+                                <span className="bases-inventory-breakdown-actions">
+                                  {holder.quantity.toLocaleString()}
+                                  {/* Same label and icon as the container
+                                      cards': one action, one name for it,
+                                      wherever a container is listed. */}
+                                  <button
+                                    className="bases-inventory-view-contents compact"
+                                    onClick={() => setContentsFor(holder.placeableId)}
+                                  >
+                                    <Boxes size={13} aria-hidden="true" />
+                                    View Contents
+                                  </button>
+                                </span>
+                              </div>
+                            ))}
+                          </div>}
+                        </div>
+                      );
+                    })}
+                    {items.length > ITEM_PREVIEW_LIMIT && <button
+                      className="bases-inventory-show-all"
+                      onClick={() => setShowAllItems(!showAllItems)}
+                    >{showAllItems ? "Show fewer items" : `Show all ${items.length.toLocaleString()} items`}</button>}
+                  </>}
+            </div>
+          : <div className="bases-inventory-containers">
+              {!containers.length
+                ? <p className="muted">{term || group !== "all" ? "No containers match this filter." : "No storage at this base."}</p>
+                : data.groups.filter((entry) =>
+                    containers.some((container) => container.group === entry.key)).map((entry) => {
+                  const owned = containers.filter((container) => container.group === entry.key);
+                  // Distinct templates, not a total quantity: the summary tile
+                  // above already gives the base-wide count, and a group's
+                  // total is dominated by whichever stack happens to be
+                  // largest (one Solari stack buries everything else).
+                  const distinct = new Set(
+                    owned.flatMap((container) => container.items.map((stack) => stack.templateId))).size;
+                  return (
+                    <section key={entry.key}>
+                      <div className="bases-inventory-group-head">
+                        <h4>{entry.name}</h4>
+                        <span className="muted">
+                          {owned.length.toLocaleString()} {owned.length === 1 ? "container" : "containers"}
+                          {" · "}
+                          {distinct.toLocaleString()} distinct
+                        </span>
+                      </div>
+                      {/* Same card vocabulary as Power and Water -- the amber
+                          bordered group and the rule-separated definition list
+                          -- rather than a bespoke one, so the four tabs read
+                          as one panel. */}
+                      <div className="bases-card-grid bases-inventory-cards">
+                        {owned.map((container) => {
+                          const percent = container.maxSlots > 0
+                            ? Math.round((container.usedSlots / container.maxSlots) * 100)
+                            : 0;
+                          // maxVolume is 0 on a schema without volume tracking
+                          // (issue #356) -- the row is withheld entirely
+                          // rather than shown as a misleading 0/0 or 0%.
+                          const volumePercent = container.maxVolume > 0
+                            ? Math.round((container.currentVolume / container.maxVolume) * 100)
+                            : 0;
+                          return (
+                            <div className="bases-card" key={container.placeableId}>
+                              <div className="bases-inventory-card-head">
+                                <GamePicture src={placeablePicture(container.buildingType)} />
+                                <div className="bases-inventory-card-head-text">
+                                  <div className="bases-card-title">
+                                    {container.name || container.typeName}
+                                  </div>
+                                  {/* The type sits under the name rather than in a
+                                      labelled row. When a container has no custom
+                                      name the title is already the type, so the
+                                      subtitle carries only the id -- most
+                                      containers on a real base are unnamed. */}
+                                  <p className="bases-inventory-card-subtitle">
+                                    {container.name
+                                      ? `${container.typeName} · #${container.placeableId}`
+                                      : `#${container.placeableId}`}
+                                  </p>
+                                </div>
+                              </div>
+                              <dl className="bases-card-stats">
+                                <dt>Slots Used</dt>
+                                <dd>
+                                  <div className="progress-row">
+                                    <div className="progress-track">
+                                      <div className="progress-fill" style={{ width: `${Math.min(100, percent)}%` }} />
+                                    </div>
+                                    <span>{container.usedSlots.toLocaleString()} / {container.maxSlots.toLocaleString()}</span>
+                                  </div>
+                                </dd>
+                                {container.maxVolume > 0 && <>
+                                  <dt>{container.volumeComplete === false ? "Known Volume" : "Volume Used"}</dt>
+                                  <dd>
+                                    <div className="progress-row">
+                                      <div className="progress-track">
+                                        <div className="progress-fill" style={{ width: `${Math.min(100, volumePercent)}%` }} />
+                                      </div>
+                                      <span>{container.volumeComplete === false ? "≥" : ""}{container.currentVolume.toFixed(1)} / {container.maxVolume.toFixed(1)}</span>
+                                    </div>
+                                  </dd>
+                                </>}
+                                <dt>Items</dt>
+                                <dd>{container.itemCount.toLocaleString()}</dd>
+                                {/* Label hidden but not removed: the row keeps
+                                    the same height as every other stat, and
+                                    the button below already says what it is. */}
+                                <dt className="bases-inventory-spacer-label" aria-hidden="true">Contents</dt>
+                                <dd>
+                                  {/* Always a real button, even for an empty container
+                                      (issue #347's own manual UI review) -- an empty
+                                      Storage container is exactly the case an operator
+                                      most needs to open, to Give/Fill something into it.
+                                      The old "Empty" bare-text state had no click target
+                                      at all, making an empty container permanently
+                                      unreachable through this card. */}
+                                  <button
+                                    className="bases-inventory-view-contents"
+                                    onClick={() => setContentsFor(container.placeableId)}
+                                  >
+                                    <Boxes size={14} aria-hidden="true" />
+                                    View Contents
+                                    {/* "distinct", never "stacks": the backend merges rows
+                                        of the same template, so this is below usedSlots
+                                        whenever a template occupies more than one slot
+                                        (8 slots collapsing to 3 templates is common). */}
+                                    <span className="muted">
+                                      {container.items.length > 0 ? `${container.items.length.toLocaleString()} distinct` : "Empty"}
+                                    </span>
+                                  </button>
+                                </dd>
+                              </dl>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  );
+                })}
+            </div>}
+      </div>
+
+      {contentsDialog}
     </div>
   );
 }

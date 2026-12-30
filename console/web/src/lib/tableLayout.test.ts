@@ -79,3 +79,39 @@ it("reflows the full Market Board in a narrow split panel and retains all six co
   expect(table.rows[1].cells.length).toBe(6);
   stop();
 });
+
+it("reflows a Give Items dialog added outside the app without replacing its inputs", async () => {
+  vi.useFakeTimers();
+  document.documentElement.style.fontSize = "16px";
+  document.body.innerHTML = '<div id="root"></div>';
+  const panel = document.createElement("div");
+  panel.className = "playerAdmin_itemsTable package-items-table";
+  panel.innerHTML = '<table><thead><tr><th>Quantity</th><th>Actions</th></tr></thead><tbody><tr><td><input value="2"></td><td><button>Edit</button></td></tr></tbody></table>';
+  const table = panel.querySelector("table")!;
+  const input = panel.querySelector("input")!;
+  let width = 960;
+  let resize!: () => void;
+  Object.defineProperty(panel, "clientWidth", { get: () => width });
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(callback: (entries: { target: Element }[]) => void) {
+      resize = () => callback([{ target: panel }]);
+    }
+    observe() {}
+    disconnect() {}
+  });
+  const stop = syncTableLayouts(document.body)!;
+  document.body.appendChild(panel);
+  await vi.advanceTimersByTimeAsync(40);
+  expect(table.dataset.layout).toBe("cards");
+  width = 252;
+  resize();
+  await vi.advanceTimersByTimeAsync(40);
+  expect(table.dataset.layout).toBe("narrow");
+  expect(table.rows[1].cells[1].dataset.field).toBe("Actions");
+  width = 1200;
+  resize();
+  await vi.advanceTimersByTimeAsync(40);
+  expect(table.dataset.layout).toBe("table");
+  expect(panel.querySelector("input")).toBe(input);
+  stop();
+});

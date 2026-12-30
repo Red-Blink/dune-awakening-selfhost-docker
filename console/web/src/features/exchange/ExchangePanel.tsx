@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
-import { Bot, ReceiptText, Settings, Store, UserRoundX, Zap } from "lucide-react";
+import { errorText } from "../../lib/display";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { EyeOff, History, Package, RefreshCw, Settings, ShoppingCart, Store, Zap } from "lucide-react";
 import { exchangeApi } from "../../api/exchange";
 import { marketBotApi, type MarketBotStatus } from "../../api/marketBot";
 import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
@@ -10,9 +11,11 @@ import { InstantBuybackTab } from "./InstantBuybackTab";
 import { ExchangeTransactionsTab } from "./ExchangeTransactionsTab";
 import { MarketBotOverlay } from "./MarketBotOverlay";
 import { MarketBotStrip } from "./MarketBotStrip";
-import { errorText, formatCount } from "./format";
+import { formatCount } from "./format";
 import { confirmBuybackRun, confirmSeedRun, executeBuybackRun, executeSeedRun } from "./marketBotRuns";
-import type { MarketJump, MarketPin } from "./MarketTableParts";
+import type { MarketJump, MarketPin, TabMenu } from "./MarketTableParts";
+import { Actions, MenuButton, PageHead, PulseButton, toast, type MenuItem } from "../../spatial";
+import "./spatial.css";
 
 type ExchangePanelProps = {
   onError: (text: string) => void;
@@ -23,10 +26,10 @@ type ExchangePanelProps = {
 };
 
 const TABS: PageTab[] = [
-  { id: "exchange", label: "Exchange", icon: Store, widgets: ["exchange.board"] },
-  { id: "bot-items", label: "Bot Items", icon: Bot, widgets: ["exchange.botItems"] },
+  { id: "exchange", label: "Market Board", icon: Store, widgets: ["exchange.board"] },
+  { id: "bot-items", label: "Bot Items", icon: Package, widgets: ["exchange.botItems"] },
   { id: "instant-buyback", label: "Instant Buyback", icon: Zap, widgets: ["exchange.instantBuyback"] },
-  { id: "transactions", label: "Transactions", icon: ReceiptText, widgets: ["exchange.transactions"] }
+  { id: "transactions", label: "Transactions", icon: History, widgets: ["exchange.transactions"] }
 ];
 const STATUS_REFRESH_MS = 60_000;
 
@@ -41,7 +44,6 @@ export function ExchangePanel({ onError, confirmAction }: ExchangePanelProps) {
   // request keeps the last known status.
   const [botStatus, setBotStatus] = useState<MarketBotStatus | null>(null);
   const [busy, setBusy] = useState("");
-  const [notice, setNotice] = useState("");
   const [unsaved, setUnsaved] = useState(0);
   const [instantUnsaved, setInstantUnsaved] = useState(false);
   const [marketVersion, setMarketVersion] = useState(0);
@@ -69,17 +71,20 @@ export function ExchangePanel({ onError, confirmAction }: ExchangePanelProps) {
   }
   const marketChanged = () => setMarketVersion((version) => version + 1);
 
-  async function runBot(kind: "buyback" | "seed") {
-    const backups = botStatus?.settings?.safetyBackups !== false;
-    const confirmed = kind === "buyback"
+  // Without a restore point, or with drafts the run would leave out, the question is asked in full.
+  const backups = botStatus?.settings?.safetyBackups !== false;
+  const quickReseed = backups && !unsaved;
+
+  async function runBot(kind: "buyback" | "seed", asked = false) {
+    const confirmed = asked || (kind === "buyback"
       ? await confirmBuybackRun(confirmAction, backups)
-      : await confirmSeedRun(confirmAction, backups, unsaved ? "Unsaved changes under Bot Items are not included." : undefined);
+      : await confirmSeedRun(confirmAction, backups, unsaved ? "Unsaved changes under Bot Items are not included." : undefined));
     if (!confirmed) return;
     setBusy(kind);
-    setNotice("");
     onError("");
     try {
-      setNotice(await (kind === "buyback" ? executeBuybackRun() : executeSeedRun()));
+      const text = await (kind === "buyback" ? executeBuybackRun() : executeSeedRun());
+      toast(kind === "buyback" ? "Buyback Finished" : "Market Reseeded", { text, ms: 12_000 });
       marketChanged();
     } catch (error) {
       onError(errorText(error));
@@ -91,32 +96,47 @@ export function ExchangePanel({ onError, confirmAction }: ExchangePanelProps) {
 
   const canManageBot = botStatus?.canWrite === true;
   const canEditBot = canManageBot && botStatus?.capabilities.exchangeMarket === true;
+  const canReseed = canManageBot && Boolean(botStatus?.seed.exchangeId);
+  const menus = { board: useRef<MenuItem[]>([]), items: useRef<MenuItem[]>([]), sales: useRef<MenuItem[]>([]) };
+  const tabMenu = tabs.shows("exchange.board") ? menus.board : tabs.shows("exchange.botItems") ? menus.items : tabs.shows("exchange.transactions") ? menus.sales : null;
+  const commands: (MenuItem | false | null)[] = [
+    botStatus && { label: "Seller Filters", icon: EyeOff, run: () => setConfigOpen(true) },
+    canManageBot && { label: busy === "buyback" ? "Buyback Running…" : "Run Buyback Now", icon: ShoppingCart, disabled: Boolean(busy) || !botStatus?.buyback.exchangeId, run: () => void runBot("buyback") }
+  ];
+  const reseedLabel = <><RefreshCw size={16} aria-hidden="true" />{busy === "seed" ? "Reseeding…" : "Reseed Market"}</>;
   const tabList = TABS.map((tab) => tab.id === "bot-items" && unsaved ? { ...tab, badge: `${formatCount(unsaved)} Unsaved` } : tab.id === "instant-buyback" && instantUnsaved ? { ...tab, badge: "Unsaved" } : tab);
   // Opened tabs stay mounted, so filters and unsaved Bot Items survive a switch.
   const pane = (id: string, widget: string, content: React.ReactNode) => (visited.has(id) || tabs.layoutEditMode) &&
-    <div key={id} id={`exchange-panel-${id}`} role="tabpanel" aria-labelledby={`exchange-tab-${id}`} hidden={!tabs.shows(widget)}>{content}</div>;
+    <div key={id} id={`exchange-panel-${id}`} role="tabpanel" aria-labelledby={`exchange-tab-${id}`} className="sp-stack" hidden={!tabs.shows(widget)}>{content}</div>;
 
   return (
-    <section className="panel market-board">
-      <div className="panel-title">
-        <h2>Market Board</h2>
-        <div className="action-row">
-          <button type="button" onClick={() => setConfigOpen(true)}><UserRoundX size={16} aria-hidden="true" />Seller Filters</button>
-          {botStatus && <button type="button" onClick={() => setMarketBotOpen(true)}><Settings size={16} aria-hidden="true" />Market Bot Settings</button>}
-        </div>
-      </div>
-      {botStatus?.capabilities?.exchangeMarket && <MarketBotStrip status={botStatus} busy={busy} canWrite={canManageBot} onRunBuyback={() => void runBot("buyback")} onRunSeed={() => void runBot("seed")} />}
-      {notice && <p className="market-bot-notice" role="status">{notice}</p>}
-      {!tabs.layoutEditMode && <PageTabBar tabs={tabList} active={tabs.active} onSelect={selectTab} label="Market Board Sections" idPrefix="exchange-tab" panelId={`exchange-panel-${tabs.active}`} />}
-      {pane("exchange", "exchange.board", <ExchangeBoardTab active={tabs.shows("exchange.board")} refreshKey={marketVersion} jump={boardJump} canEditBot={canEditBot} canConfigure={canConfigure} onError={onError} confirmAction={confirmAction}
+    <section className="sp-stack market-board sp-ex">
+      <PageHead title="Exchange" intro="What players trade, what the bot sells and how prices move.">
+        <Actions more={commands} secondary={<>{tabMenu && <TabActions key={tabs.active} menu={tabMenu} />}{canReseed && (quickReseed
+          ? <PulseButton ask="Reseed Now?" disabled={Boolean(busy)} title="Takes a safety backup, then replaces the bot's own listings. Player listings are never touched." onConfirm={() => void runBot("seed", true)}>{reseedLabel}</PulseButton>
+          : <button type="button" className="sp-btn" disabled={Boolean(busy)} onClick={() => void runBot("seed")}>{reseedLabel}</button>)}</>}
+          primary={botStatus ? <button type="button" className="sp-btn primary" onClick={() => setMarketBotOpen(true)}><Settings size={16} aria-hidden="true" />Bot Settings</button>
+            : <button type="button" className="sp-btn" onClick={() => setConfigOpen(true)}><EyeOff size={16} aria-hidden="true" />Seller Filters</button>} />
+      </PageHead>
+      {!tabs.layoutEditMode && <div className="sp-flex between"><PageTabBar tabs={tabList} active={tabs.active} onSelect={selectTab} label="Market Board Sections" idPrefix="exchange-tab" panelId={`exchange-panel-${tabs.active}`} />
+        {botStatus?.capabilities?.exchangeMarket && <MarketBotStrip status={botStatus} />}</div>}
+      {pane("exchange", "exchange.board", <ExchangeBoardTab menu={menus.board} active={tabs.shows("exchange.board")} refreshKey={marketVersion} jump={boardJump} canEditBot={canEditBot} canConfigure={canConfigure} onError={onError} confirmAction={confirmAction}
         onEditBotItem={(item) => jumpTo("bot-items", setBotJump, item)} onShowTransactions={(item) => jumpTo("transactions", setSalesJump, item)} onSellersChanged={marketChanged} />)}
-      {pane("bot-items", "exchange.botItems", <BotItemsTab onError={onError} canWrite={canEditBot} refreshKey={marketVersion} jump={botJump} onDirtyChange={setUnsaved}
+      {pane("bot-items", "exchange.botItems", <BotItemsTab active={tabs.shows("exchange.botItems")} menu={menus.items} onError={onError} canWrite={canEditBot} refreshKey={marketVersion} jump={botJump} onDirtyChange={setUnsaved}
         reseed={botStatus?.seed} onReseed={canEditBot && botStatus?.seed?.exchangeId ? () => void runBot("seed") : undefined} />)}
       {pane("instant-buyback", "exchange.instantBuyback", <InstantBuybackTab onError={onError} confirmAction={confirmAction} canWrite={canEditBot} active={tabs.shows("exchange.instantBuyback")}
         safetyBackups={botStatus?.settings?.safetyBackups !== false} defaultExchangeId={botStatus?.buyback?.exchangeId || botStatus?.seed?.exchangeId || ""} onDirtyChange={setInstantUnsaved} />)}
-      {pane("transactions", "exchange.transactions", <ExchangeTransactionsTab onError={onError} active={tabs.shows("exchange.transactions")} refreshKey={marketVersion} jump={salesJump} onOpenItem={(item) => jumpTo("exchange", setBoardJump, item)} />)}
+      {pane("transactions", "exchange.transactions", <ExchangeTransactionsTab menu={menus.sales} onError={onError} active={tabs.shows("exchange.transactions")} refreshKey={marketVersion} jump={salesJump} onOpenItem={(item) => jumpTo("exchange", setBoardJump, item)} />)}
       {configOpen && <ExchangeConfigOverlay canWrite={canConfigure} onClose={() => setConfigOpen(false)} onError={onError} onSaved={marketChanged} />}
       {marketBotOpen && botStatus && <MarketBotOverlay canWrite={canManageBot} onClose={() => { setMarketBotOpen(false); marketChanged(); void loadStatus(); }} onError={onError} confirmAction={confirmAction} />}
     </section>
   );
+}
+
+// Read the current tab's controls when opening the menu, after its data and filters have loaded.
+function TabActions({ menu }: { menu: TabMenu }) {
+  const [items, setItems] = useState<MenuItem[]>([]);
+  return <div className="sp-ex-actions" onClickCapture={() => setItems(menu.current)}>
+    <MenuButton text="Sort and Filter" items={items.length ? items : [{ label: "Loading", busy: true, disabled: true }]} />
+  </div>;
 }

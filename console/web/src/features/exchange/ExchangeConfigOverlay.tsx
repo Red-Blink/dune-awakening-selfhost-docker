@@ -1,8 +1,8 @@
+import { errorText } from "../../lib/display";
 import { useEffect, useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 import { exchangeApi, type ExchangeConfig } from "../../api/exchange";
 import { dismissModal, modalFocus } from "../../components/common/accessibility";
-import { errorText } from "./format";
 type ExchangeConfigOverlayProps = {
   canWrite?: boolean;
   onClose: () => void;
@@ -113,7 +113,7 @@ export function ExchangeConfigOverlay({ onClose, onSaved, onError, canWrite = tr
         <p>Stored in the console only. No game data is changed. Blacklisted IDs are hidden from the market on every view.</p>
         {!canWrite && <p className="action-help-note">You have read-only access to these settings.</p>}
         {loading
-          ? <p className="muted">Loading…</p>
+          ? <p className="muted loading-dots" role="status">Loading</p>
           : <fieldset className="market-fieldset" disabled={!canWrite}>
             <IdListEditor
               title="Bot User IDs"

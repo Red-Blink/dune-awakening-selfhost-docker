@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { PlayerSummary } from "./PlayerSummary";
 import { playersApi } from "../../api/players";
+import { combatApi } from "../../api/combat";
 
 vi.mock("../../api/players", () => ({
   playersApi: {
@@ -16,6 +17,17 @@ vi.mock("../../api/players", () => ({
   }
 }));
 
+vi.mock("../../api/combat", () => ({ combatApi: { history: vi.fn() } }));
+
+// Opens a tool below the boxes and returns its panel.
+function openTool(title: string) {
+  fireEvent.click(screen.getByRole("button", { name: title }));
+  return screen.getByRole("region", { name: title });
+}
+const openIdentity = () => openTool("Identity");
+const openDungeons = async () => { fireEvent.click(await screen.findByRole("button", { name: "Dungeon Runs" })); };
+const fact = (label: string) => screen.getByText(label, { selector: "dt, .sp-ov-figure > span" }).nextElementSibling;
+
 const baseProps = {
   dbPlayerId: "91"
 };
@@ -28,6 +40,7 @@ async function settleSummaryLoad() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(combatApi.history).mockResolvedValue({ supported: true, leaderboard: [], recentKills: [] } as never);
   vi.mocked(playersApi.currency).mockResolvedValue({ rows: [], capabilities: {} });
   vi.mocked(playersApi.factions).mockResolvedValue({ rows: [], capabilities: {} });
   vi.mocked(playersApi.progression).mockResolvedValue({ capabilities: {} });
@@ -92,7 +105,7 @@ describe("PlayerSummary", () => {
         />
       );
       await settleSummaryLoad();
-      const guildMeta = container.querySelector(".summary-hero-guild");
+      const guildMeta = container.querySelector(".sp-pl-guild");
       expect(guildMeta).toBeNull();
     });
 
@@ -106,7 +119,7 @@ describe("PlayerSummary", () => {
       );
       await settleSummaryLoad();
       expect(screen.getByText("House Corrino")).toBeInTheDocument();
-      const guildMeta = container.querySelector(".summary-hero-guild");
+      const guildMeta = container.querySelector(".sp-pl-guild");
       expect(guildMeta?.textContent).toContain("House Corrino");
       expect(guildMeta?.textContent).not.toContain("—");
     });
@@ -126,7 +139,7 @@ describe("PlayerSummary", () => {
 
   describe("Map fallback", () => {
     it("shows an em dash when no map is assigned on player or fallback", async () => {
-      const { container } = render(
+      render(
         <PlayerSummary
           {...baseProps}
           detail={{ player: { character_name: "Benny Jesserette" } }}
@@ -134,12 +147,13 @@ describe("PlayerSummary", () => {
         />
       );
       await settleSummaryLoad();
-      const mapMeta = container.querySelector(".summary-hero-map");
+      openIdentity();
+      const mapMeta = fact("Map");
       expect(mapMeta?.textContent).toContain("—");
     });
 
     it("shows the real map when present on the loaded player", async () => {
-      const { container } = render(
+      render(
         <PlayerSummary
           {...baseProps}
           detail={{ player: { character_name: "Benny Jesserette", map: "Arrakis" } }}
@@ -147,8 +161,8 @@ describe("PlayerSummary", () => {
         />
       );
       await settleSummaryLoad();
-      expect(screen.getByText("Arrakis")).toBeInTheDocument();
-      const mapMeta = container.querySelector(".summary-hero-map");
+      openIdentity();
+      const mapMeta = fact("Map");
       expect(mapMeta?.textContent).toContain("Arrakis");
       expect(mapMeta?.textContent).not.toContain("—");
     });
@@ -293,8 +307,8 @@ describe("PlayerSummary", () => {
         />
       );
       expect(await screen.findByText("5,200")).toBeInTheDocument();
-      const atreides = screen.getByRole("row", { name: "Atreides reputation" });
-      expect(atreides).toHaveTextContent("Atreides5,200 Rep12 Est. Rank4 Story Limit");
+      const atreides = screen.getByRole("group", { name: "Atreides reputation" });
+      expect(atreides).toHaveTextContent("AtreidesRank 125,200 reputation, the story limits the rank to 4");
     });
 
     it("offers the vendor-facing faction repair directly from the mismatched standing", async () => {
@@ -331,56 +345,33 @@ describe("PlayerSummary", () => {
       expect(await screen.findByRole("button", { name: "Player Must Be Offline" })).toBeDisabled();
     });
 
-    it("lists reputation standings under a Faction Standings sub-heading, separate from the alignment", async () => {
-      vi.mocked(playersApi.factions).mockResolvedValue({
-        rows: [{ faction_id: 1, faction_name: "Atreides", reputation_amount: 500 }],
-        capabilities: { factions: true }
-      });
-      render(
-        <PlayerSummary
-          {...baseProps}
-          detail={{ player: { character_name: "Benny Jesserette", faction: "Harkonnen" } }}
-          fallback={{}}
-        />
-      );
-      await waitFor(() => {
-        expect(screen.getByText("Faction Standings")).toBeInTheDocument();
-      });
-      const block = screen.getByText("Faction Standings").closest(".summary-block");
-      expect(block).not.toBeNull();
-      expect(block?.textContent).toContain("Alignment");
-      expect(block?.textContent).toContain("Harkonnen");
-      expect(block?.textContent).toContain("Atreides");
-      expect(block?.textContent).toContain("500");
+    it("lists the standings next to the alignment", async () => {
+      vi.mocked(playersApi.factions).mockResolvedValue({ rows: [{ faction_id: 1, faction_name: "Atreides", reputation_amount: 500 }], capabilities: { factions: true } });
+      render(<PlayerSummary {...baseProps} detail={{ player: { character_name: "Benny Jesserette", faction: "Harkonnen" } }} fallback={{}} />);
+      const block = screen.getByRole("region", { name: "Allegiance" });
+      await waitFor(() => expect(block).toHaveTextContent("500 reputation"));
+      expect(block).toHaveTextContent("Harkonnen");
+      expect(block).toHaveTextContent("Atreides");
     });
 
-    it("keeps the Faction Standings sub-heading visible even when the player has no standings", async () => {
-      vi.mocked(playersApi.factions).mockResolvedValue({ rows: [], capabilities: { factions: true } });
-      render(
-        <PlayerSummary
-          {...baseProps}
-          detail={{ player: { character_name: "Benny Jesserette", faction: "Atreides" } }}
-          fallback={{}}
-        />
-      );
-      await waitFor(() => {
-        expect(screen.getByText("Faction Standings")).toBeInTheDocument();
-      });
+    it("tells a player without standings from a server that has none", async () => {
+      vi.mocked(playersApi.factions).mockResolvedValueOnce({ rows: [], capabilities: { factions: true } }).mockResolvedValue({ rows: [], capabilities: {} });
+      const { rerender } = render(<PlayerSummary {...baseProps} detail={{ player: { faction: "Atreides" } }} fallback={{}} />);
+      expect(await screen.findByText("No standing with a House yet.")).toBeInTheDocument();
+      rerender(<PlayerSummary {...baseProps} refreshKey={1} detail={{ player: { faction: "Atreides" } }} fallback={{}} />);
+      expect(await screen.findByText("Faction standings are not available.")).toBeInTheDocument();
     });
+  });
 
-    it("hides the Faction Standings sub-heading when the factions capability is unsupported", async () => {
-      vi.mocked(playersApi.factions).mockResolvedValue({ rows: [], capabilities: {} });
-      render(
-        <PlayerSummary
-          {...baseProps}
-          detail={{ player: { character_name: "Benny Jesserette", faction: "Atreides" } }}
-          fallback={{}}
-        />
-      );
-      await waitFor(() => {
-        expect(screen.getByText("Alignment")).toBeInTheDocument();
-      });
-        expect(screen.queryByText("Faction Standings")).not.toBeInTheDocument();
+  describe("Combat", () => {
+    it("shows the recorded numbers of this character, and dashes instead of zeros without a record", async () => {
+      vi.mocked(combatApi.history).mockResolvedValueOnce({ supported: true, leaderboard: [{ controllerId: "301", kills: 12, deaths: 3, kd: 4 }], recentKills: [] } as never);
+      const { rerender } = render(<PlayerSummary {...baseProps} detail={{ player: { player_controller_id: 301 } }} fallback={{}} />);
+      const block = screen.getByRole("region", { name: "Combat" });
+      await waitFor(() => expect(block).toHaveTextContent("Kills12Deaths3K/D4.00"));
+      rerender(<PlayerSummary {...baseProps} detail={{ player: { player_controller_id: 302 } }} fallback={{}} />);
+      await waitFor(() => expect(block).toHaveTextContent("Kills–Deaths–K/D–"));
+      expect(await screen.findByText("No fight has been recorded for this character.")).toBeInTheDocument();
     });
   });
 
@@ -401,16 +392,9 @@ describe("PlayerSummary", () => {
           fallback={{}}
         />
       );
-      fireEvent.click(await screen.findByRole("button", { name: /Identity/ }));
+      await settleSummaryLoad();
+      openIdentity();
       expect(screen.getByText("Steam ID")).toBeInTheDocument();
-
-      expect(screen.getAllByText("Platform Identity")).toHaveLength(1);
-      const identityBlock = screen.getByText("Platform Identity").closest(".summary-block");
-      expect(identityBlock).not.toBeNull();
-
-      const table = screen.getByText("Steam ID").closest("table");
-      expect(table).not.toBeNull();
-      expect(table!.querySelectorAll("tr")).toHaveLength(3);
 
       expect(screen.getByText("76561197986776594")).toBeInTheDocument();
       expect(screen.getByText("Funcom ID")).toBeInTheDocument();
@@ -423,26 +407,18 @@ describe("PlayerSummary", () => {
   describe("Identity dialog", () => {
     it("never labels the action or account ID as an FLS ID", async () => {
       render(<PlayerSummary {...baseProps} detail={{ player: { character_name: "Aster", account_id: 42 } }} fallback={{ fls_id: "" }} />);
-      fireEvent.click(await screen.findByRole("button", { name: "Identity" }));
-      expect(screen.getByText("FLS ID").nextElementSibling?.textContent).toBe("—");
-      expect(screen.getByText("Account").nextElementSibling).toHaveTextContent("42");
+      await settleSummaryLoad();
+      openIdentity();
+      expect(fact("FLS ID")?.textContent).toBe("—");
+      expect(fact("Account")).toHaveTextContent("42");
     });
 
-    it("opens from the button before Teleport and restores focus on Escape", async () => {
-      render(<PlayerSummary {...baseProps} detail={{ player: { character_name: "Benny Jesserette", fls_id: "user1" } }} fallback={{}} actions={<button>Teleport</button>} />);
-      const toggle = await screen.findByRole("button", { name: "Identity" });
-      expect(toggle.nextElementSibling).toBe(screen.getByRole("button", { name: "Teleport" }));
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    it("stays folded until it is opened", async () => {
+      render(<PlayerSummary {...baseProps} detail={{ player: { character_name: "Benny Jesserette", fls_id: "user1" } }} fallback={{}} />);
+      await settleSummaryLoad();
       expect(screen.queryByText("FLS ID")).not.toBeInTheDocument();
-      fireEvent.click(toggle);
-      expect(screen.getByRole("dialog", { name: "Identity" })).toBeInTheDocument();
-      expect(screen.getByText("Platform Identity")).toBeInTheDocument();
-      expect(screen.getByText("Database Identity")).toBeInTheDocument();
-      const close = screen.getByRole("button", { name: "Close dialog" });
-      expect(close).toHaveFocus();
-      fireEvent.keyDown(close, { key: "Escape" });
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      expect(toggle).toHaveFocus();
+      expect(openIdentity()).toHaveTextContent("user1");
+      expect(screen.getByRole("button", { name: "Copy FLS ID" })).toBeInTheDocument();
     });
   });
 
@@ -462,20 +438,11 @@ describe("PlayerSummary", () => {
           fallback={{}}
         />
       );
-      fireEvent.click(await screen.findByRole("button", { name: /Identity/ }));
+      await settleSummaryLoad();
+      openIdentity();
       expect(screen.getByText("Account")).toBeInTheDocument();
 
-      const block = screen.getByText("Database Identity").closest(".summary-block");
-      expect(block).not.toBeNull();
-      expect(screen.getByText("DB Player").closest(".summary-block")).toBe(block);
-      expect(screen.getByText("Player State").closest(".summary-block")).toBe(block);
-
-      const table = screen.getByText("Account").closest("table");
-      expect(table).not.toBeNull();
-      expect(table!.querySelectorAll("tr")).toHaveLength(4);
-
-      const dbPlayerRow = screen.getByText("DB Player").closest("tr");
-      expect(dbPlayerRow?.textContent).toContain("91");
+      expect(["DB Player", "Account", "Player Controller", "Player State"].map((label) => fact(label)?.textContent)).toEqual(["91", "201", "301", "102"]);
     });
 
     it("shows zero-sentinel IDs as em dashes", async () => {
@@ -494,13 +461,11 @@ describe("PlayerSummary", () => {
           fallback={{}}
         />
       );
-      fireEvent.click(await screen.findByRole("button", { name: /Identity/ }));
-      const accountRow = screen.getByText("Account").closest("tr");
-      expect(accountRow?.textContent).toContain("—");
-      const controllerRow = screen.getByText("Player Controller").closest("tr");
-      expect(controllerRow?.textContent).toContain("—");
-      const stateRow = screen.getByText("Player State").closest("tr");
-      expect(stateRow?.textContent).toContain("—");
+      await settleSummaryLoad();
+      openIdentity();
+      expect(fact("Account")).toHaveTextContent("—");
+      expect(fact("Player Controller")).toHaveTextContent("—");
+      expect(fact("Player State")).toHaveTextContent("—");
     });
   });
 
@@ -521,11 +486,9 @@ describe("PlayerSummary", () => {
         />
       );
       await waitFor(() => {
-        const levelTile = screen.getByText("Level").closest(".summary-stat-level");
-        expect(levelTile).not.toBeNull();
-        expect(levelTile?.querySelector("strong")).toHaveTextContent("11");
-        expect(levelTile?.querySelector("small")).toHaveTextContent(`${(4790).toLocaleString()} XP`);
-        expect(screen.getByText("Skill Points")).toBeInTheDocument();
+        expect(fact("Level")).toHaveTextContent("11");
+        expect(fact("XP")).toHaveTextContent((4790).toLocaleString());
+        expect(screen.getByText("Free Skill Points")).toBeInTheDocument();
         expect(screen.getByText("3 / 12")).toBeInTheDocument();
       });
     });
@@ -557,7 +520,7 @@ describe("PlayerSummary", () => {
         />
       );
       await waitFor(() => {
-        expect(screen.getByText("Available Intel")).toBeInTheDocument();
+        expect(screen.getByText("Intel")).toBeInTheDocument();
         expect(screen.getByText((1500).toLocaleString())).toBeInTheDocument();
       });
     });
@@ -574,7 +537,7 @@ describe("PlayerSummary", () => {
       await waitFor(() => {
         expect(playersApi.intel).toHaveBeenCalledWith("91");
       });
-      expect(screen.queryByText("Available Intel")).not.toBeInTheDocument();
+      expect(screen.queryByText("Intel")).not.toBeInTheDocument();
     });
   });
 
@@ -593,6 +556,7 @@ describe("PlayerSummary", () => {
         ]
       });
       render(<PlayerSummary {...baseProps} detail={{ player: { character_name: "Aster" } }} fallback={{}} />);
+      await openDungeons();
       await screen.findByText("Best Time by Difficulty");
       // Sand Storm: its best-time row, the Highest Difficulty stat and two run rows.
       expect(screen.getAllByText("Sand Storm")).toHaveLength(4);
@@ -616,6 +580,7 @@ describe("PlayerSummary", () => {
         ]
       });
       render(<PlayerSummary {...baseProps} detail={{ player: { character_name: "Zed" } }} fallback={{}} />);
+      await openDungeons();
       await screen.findByText("Zed", { selector: 'td[data-column="party"] span' });
       fireEvent.click(screen.getByRole("columnheader", { name: /Party/ }).querySelector("button") ?? screen.getByRole("columnheader", { name: /Party/ }));
       const partyCells = screen.getAllByRole("cell").filter((cell) => cell.dataset.column === "party").map((cell) => cell.textContent);
@@ -630,6 +595,7 @@ describe("PlayerSummary", () => {
       }));
       vi.mocked(playersApi.dungeons).mockResolvedValue({ capabilities: { dungeons: true }, totalRuns: 12, truncated: false, runs });
       render(<PlayerSummary {...baseProps} detail={{ player: { character_name: "Aster" } }} fallback={{}} />);
+      await openDungeons();
       await screen.findByText("Best Time by Difficulty");
       const chips = () => document.querySelectorAll("span.summary-chip");
       const runRows = () => document.querySelectorAll(".summary-dungeons-table tbody tr");
@@ -650,28 +616,12 @@ describe("PlayerSummary", () => {
       expect(runRows()).toHaveLength(5);
     });
 
-    it("keeps Vitals, Currency and Faction together when there are no runs", async () => {
-      vi.mocked(playersApi.dungeons).mockResolvedValue({ capabilities: { dungeons: true }, totalRuns: 0, truncated: false, runs: [] });
-      vi.mocked(playersApi.vitals).mockResolvedValue({ capabilities: { vitals: true }, currentHealth: 150, maxHealth: 150, maxHealthEstimated: false, hydration: 85, maxHydration: 100, spiceAddictionLevel: 0, maxSpiceAddictionLevel: 10 });
-      vi.mocked(playersApi.currency).mockResolvedValue({ capabilities: {}, rows: [{ currency_id: 1, balance: 37641, label: "Solari Credit" }] });
-      const { container } = render(<PlayerSummary {...baseProps} detail={{ player: { character_name: "Aster" } }} fallback={{}} />);
-      await waitFor(() => expect(screen.getByText("Vitals")).toBeInTheDocument());
-      await waitFor(() => expect(screen.getByText("Currency")).toBeInTheDocument());
-      expect(container.querySelector(".summary-dungeons")).toBeNull();
-      const cards = container.querySelectorAll(".summary-overview > .summary-card");
-      expect([...cards].map((card) => card.querySelector(".summary-block-label")?.textContent)).toEqual(["Vitals", "Currency", "Faction"]);
-    });
-
-    it("keeps Vitals and Faction together when the dungeon card is shown", async () => {
-      vi.mocked(playersApi.dungeons).mockResolvedValue({
-        capabilities: { dungeons: true }, totalRuns: 1, truncated: false,
-        runs: [{ completionId: 1, dungeonId: "DA_Dgn_998_Dust", difficulty: 1, durationMs: 1000, playerCount: 1, party }]
-      });
-      vi.mocked(playersApi.vitals).mockResolvedValue({ capabilities: { vitals: true }, currentHealth: 150, maxHealth: 150, maxHealthEstimated: false, hydration: 85, maxHydration: 100, spiceAddictionLevel: 0, maxSpiceAddictionLevel: 10 });
-      const { container } = render(<PlayerSummary {...baseProps} detail={{ player: { character_name: "Aster" } }} fallback={{}} />);
-      await waitFor(() => expect(container.querySelector(".summary-dungeons")).not.toBeNull());
-      await waitFor(() => expect(container.querySelector(".summary-overview")).toHaveTextContent("Vitals"));
-      expect(container.querySelector(".summary-overview")).toHaveTextContent("Faction");
+    it("keeps the overview in the same order with and without runs", async () => {
+      vi.mocked(playersApi.dungeons).mockResolvedValue({ capabilities: { dungeons: true }, totalRuns: 0, runs: [] });
+      render(<PlayerSummary {...baseProps} detail={{ player: { character_name: "Aster" } }} fallback={{}} />);
+      await settleSummaryLoad();
+      expect(document.querySelector(".summary-dungeons")).toBeNull();
+      expect(screen.getAllByRole("region").map((block) => block.getAttribute("aria-label"))).toEqual(["Vitals", "Wallet", "Growth", "Allegiance", "Combat"]);
     });
 
     it("notes truncation when only the latest runs were returned", async () => {
@@ -680,6 +630,7 @@ describe("PlayerSummary", () => {
         runs: [{ completionId: 9, dungeonId: "DA_Dgn_998_Dust", difficulty: 1, durationMs: 1000, playerCount: 1, party }]
       });
       render(<PlayerSummary {...baseProps} detail={{ player: { character_name: "Aster" } }} fallback={{}} />);
+      await openDungeons();
       await waitFor(() => expect(screen.getByText("Showing the latest 1 runs.")).toBeInTheDocument());
     });
 
@@ -754,7 +705,8 @@ describe("PlayerSummary", () => {
       );
       await waitFor(() => {
         expect(screen.getByText("Sunstroke")).toBeInTheDocument();
-        expect(screen.getByText("— (Active)")).toBeInTheDocument();
+        expect(screen.getByText("(Active)")).toBeInTheDocument();
+        expect(screen.getByRole("region", { name: "Vitals" })).toHaveTextContent(/Sunstroke \(Active\)—/);
       });
     });
 
@@ -845,7 +797,7 @@ describe("PlayerSummary", () => {
       });
       expect(screen.getByText("Atreides")).toBeInTheDocument();
       expect(screen.getByText("500")).toBeInTheDocument();
-      expect(screen.queryByText("Available Intel")).not.toBeInTheDocument();
+      expect(screen.queryByText("Intel")).not.toBeInTheDocument();
     });
   });
 

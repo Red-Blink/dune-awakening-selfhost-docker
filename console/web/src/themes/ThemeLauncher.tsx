@@ -11,6 +11,7 @@ export function ThemeLauncher({ onOpen }: { onOpen?: () => void }) {
     <button
       className="community-button language-shortcut"
       type="button"
+      data-launch="theme"
       title="Console Theme"
       aria-label="Console Theme"
       aria-haspopup="dialog"

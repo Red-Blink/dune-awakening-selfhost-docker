@@ -18,6 +18,8 @@ export function TaskProgress({ task, onDismiss }: { task: Task | null; onDismiss
     const source = new EventSource(`/api/setup/tasks/${encodeURIComponent(task.id)}/stream`, { withCredentials: true });
     source.onmessage = (event) => {
       const next = JSON.parse(event.data) as Task;
+      // Anything but a whole task would empty the page. The next reading replaces it.
+      if (!Array.isArray(next?.logLines)) return;
       setLiveTask(next);
       if (terminalStatuses.has(next.status)) source.close();
     };

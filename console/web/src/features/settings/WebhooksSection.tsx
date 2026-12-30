@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChartNoAxesColumn, ChevronDown, ChevronUp, Clock, Map as MapIcon, Plus, RotateCw, Rocket, Send, Trash2 } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { MessageCircle, Plus, Send, Trash2, Webhook as WebhookIcon } from "lucide-react";
 import { friendlyApiError } from "../../api/client";
 import {
   webhooksApi,
@@ -12,7 +12,10 @@ import {
   type WebhookSettings,
   type WebhookType
 } from "../../api/webhooks";
-import { SecretInput } from "../../components/SecretInput";
+import { SettingSwitch } from "../../components/common/SettingSwitch";
+import { Dialog, Empty, Expand, openable, Segments, Setting, Skeleton, toast } from "../../spatial";
+import { SaveBar, type PendingChange } from "./SaveBar";
+import { SecretField } from "./SecretField";
 import { InlineActionResult, type InlineActionResultState } from "../../components/common/InlineActionResult";
 import { formatAbsoluteDateTime } from "../../lib/display";
 import { browserTimezone, supportedTimezones } from "../../lib/timezones";
@@ -21,10 +24,20 @@ const ALL_SCOPES: RestartScope[] = ["battlegroup", "map", "service"];
 const ALL_TRIGGERS: TriggerKind[] = ["manual", "automatic"];
 const SCOPE_LABELS: Record<RestartScope, string> = { battlegroup: "Battlegroup", map: "Maps", service: "Services" };
 const TRIGGER_LABELS: Record<TriggerKind, string> = { manual: "Manual", automatic: "Automatic" };
-const MENTION_LABELS: Record<MentionMode, string> = { never: "Never", failures: "On failures", always: "Always" };
+const MENTION_LABELS: Record<MentionMode, string> = { never: "Never", failures: "On Failures", always: "Always" };
 const EVENT_ORDER: WebhookEvent[] = ["serverRestart", "mapStarted", "mapStopped", "gameUpdate", "consoleUpdate", "dailyReport"];
+const EVENTS: Record<WebhookEvent, [string, string]> = {
+  serverRestart: ["Server Restarts", "When a restart finishes, started by hand or automatically."],
+  mapStarted: ["Map Started", "A dynamic map the autoscaler or an admin brings up."],
+  mapStopped: ["Map Stopped", "A dynamic map goes to sleep or is stopped."],
+  gameUpdate: ["Game Update Available", "Funcom has published a new build. Each version is announced once."],
+  consoleUpdate: ["Console Update Available", "A new Dune Docker release is out. Each version is announced once."],
+  dailyReport: ["Daily Report", "One summary a day: map starts, restarts, failures and the most started maps of the last 24 hours."]
+};
 // One list for all webhooks; as a constant, React skips it when the form changes.
 const TIMEZONES = <datalist id="webhook-timezones">{supportedTimezones().map((timezone) => <option key={timezone} value={timezone} />)}</datalist>;
+const TYPES = [{ id: "discord" as WebhookType, label: "Discord" }, { id: "generic" as WebhookType, label: "Generic JSON" }];
+const INTERVALS: [number, string][] = [[15, "Every 15 Minutes"], [30, "Every 30 Minutes"], [60, "Every Hour"], [360, "Every 6 Hours"], [1440, "Once a Day"]];
 // Shown until the server reports its own list.
 const FALLBACK_MAP_CATEGORIES: MapCategoryOption[] = [
   { id: "landsraad", label: "Landsraad" }, { id: "dungeon", label: "Dungeon" }, { id: "story", label: "Story" },
@@ -58,7 +71,7 @@ function newDraft(categories: MapCategoryOption[]): Draft {
 
 function deliveryText(delivery: NonNullable<Webhook["lastDelivery"]>) {
   const when = formatAbsoluteDateTime(delivery.at);
-  return delivery.ok ? `Last message delivered ${when}.` : `Last message failed ${when}: ${delivery.error}`;
+  return delivery.ok ? `Delivered ${when}` : `Failed ${when}: ${delivery.error}`;
 }
 
 // Toggles one value in a list, keeping the order of `all`.
@@ -66,42 +79,28 @@ function toggled<T extends string>(list: T[], value: T, all: readonly T[]) {
   return list.includes(value) ? list.filter((entry) => entry !== value) : all.filter((entry) => entry === value || list.includes(entry));
 }
 
-function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (checked: boolean) => void; label: string; disabled?: boolean }) {
-  return <label className={`wh-switch${checked ? " on" : ""}${disabled ? " disabled" : ""}`}>
-    <input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
-    <span className="wh-switch-track" aria-hidden="true"><span className="wh-switch-thumb" /></span>
-    <span className="wh-switch-label">{label}</span>
-  </label>;
-}
-
 function ChipGroup<T extends string>({ label, options, selected, onToggle }: {
   label: string; options: { id: T; label: string }[]; selected: T[]; onToggle: (value: T) => void;
 }) {
-  return <div className="wh-chip-group" role="group" aria-label={label}>
-    <span className="wh-chip-group-label">{label}</span>
-    <div className="wh-chips">
-      {options.map((option) => <button type="button" key={option.id} className="wh-chip" aria-pressed={selected.includes(option.id)}
+  return <div className="sp-set-chip-group" role="group" aria-label={label}>
+    <span>{label}</span>
+    <div className="sp-set-chips">
+      {options.map((option) => <button type="button" key={option.id} className="sp-set-chip" aria-pressed={selected.includes(option.id)}
         onClick={() => onToggle(option.id)}>{option.label}</button>)}
     </div>
   </div>;
 }
 
-function EventGroup({ icon, title, description, active, children }: { icon: ReactNode; title: string; description: string; active: boolean; children: ReactNode }) {
-  return <section className={`wh-event-group${active ? " active" : ""}`} aria-label={title}>
-    <header className="wh-event-group-head">
-      <span className="wh-event-icon" aria-hidden="true">{icon}</span>
-      <div><strong>{title}</strong><p className="muted">{description}</p></div>
-    </header>
-    <div className="wh-event-group-body">{children}</div>
-  </section>;
-}
+// Everything about a webhook that Save would send. The last delivery is not part of it.
+const comparable = ({ lastDelivery: _lastDelivery, ...draft }: Draft) => JSON.stringify(draft);
 
 export function WebhooksSection() {
   const [settings, setSettings] = useState<WebhookSettings | null>(null);
   const [drafts, setDrafts] = useState<Draft[]>([]);
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [opened, setOpened] = useState<{ key: string; origin: HTMLElement } | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [customInterval, setCustomInterval] = useState(false);
   const [interval, setIntervalValue] = useState("60");
-  const [dirty, setDirty] = useState(false);
   // Separate so the Save button never reads "Saving..." while a test runs.
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -114,7 +113,7 @@ export function WebhooksSection() {
     setSettings(next);
     setDrafts(next.webhooks.map(toDraft));
     setIntervalValue(String(next.updateCheckMinutes));
-    setDirty(false);
+    setCustomInterval(false);
   }
 
   useEffect(() => {
@@ -123,21 +122,21 @@ export function WebhooksSection() {
       .then((next) => {
         if (!mounted.current) return;
         apply(next);
-        // A single webhook opens on its own; several start collapsed.
-        if (next.webhooks.length === 1) setExpanded({ [next.webhooks[0].id]: true });
       })
       .catch((error) => { if (mounted.current) setLoadError(friendlyApiError(error)); });
     return () => { mounted.current = false; };
   }, []);
 
-  function markDirty() {
-    setDirty(true);
-    setResult(null);
-  }
+  // The save bar leaves again after it has shown the success; errors stay.
+  useEffect(() => {
+    if (result?.key !== "save" || result.tone !== "success") return undefined;
+    const timer = window.setTimeout(() => setResult((current) => current === result ? null : current), 4000);
+    return () => window.clearTimeout(timer);
+  }, [result]);
 
   function changeDrafts(change: (current: Draft[]) => Draft[]) {
     setDrafts(change);
-    markDirty();
+    setResult(null);
   }
 
   function update(key: string, change: Partial<Draft>) {
@@ -157,10 +156,16 @@ export function WebhooksSection() {
     });
   }
 
-  function addWebhook() {
-    const draft = newDraft(settings?.mapCategories?.length ? settings.mapCategories : FALLBACK_MAP_CATEGORIES);
+  function addWebhook(type: WebhookType, name: string, url: string) {
+    const draft = { ...newDraft(settings?.mapCategories?.length ? settings.mapCategories : FALLBACK_MAP_CATEGORIES), type, name, url };
     changeDrafts((current) => [...current, draft]);
-    setExpanded((current) => ({ ...current, [draft.key]: true }));
+    setAdding(false);
+  }
+
+  function removeWebhook(draft: Draft) {
+    const at = drafts.findIndex((entry) => entry.key === draft.key);
+    changeDrafts((current) => current.filter((entry) => entry.key !== draft.key));
+    toast("Webhook Removed", { text: "It is gone for good once you save.", undo: () => changeDrafts((current) => current.some((entry) => entry.key === draft.key) ? current : [...current.slice(0, at), draft, ...current.slice(at)]) });
   }
 
   function signingSecretChange(draft: Draft) {
@@ -197,10 +202,9 @@ export function WebhooksSection() {
         ...signingSecretChange(draft)
       })));
       if (!mounted.current) return;
-      // Keep the cards that were open; new cards map to their saved ids by position.
-      setExpanded((current) => Object.fromEntries(next.webhooks
-        .filter((hook, index) => current[hook.id] || current[drafts[index]?.key])
-        .map((hook) => [hook.id, true])));
+      // The opened webhook stays open; a new one maps to its saved id by position.
+      const at = drafts.findIndex((draft) => draft.key === opened?.key);
+      setOpened((current) => current && next.webhooks[at] ? { ...current, key: next.webhooks[at].id } : null);
       apply(next);
       setResult({ key: "save", tone: "success", text: "Webhook settings saved." });
     } catch (error) {
@@ -233,172 +237,121 @@ export function WebhooksSection() {
   }
 
   if (!settings) return loadError
-    ? <p className="attention-text" role="alert">Could not load webhook settings: {loadError}</p>
-    : <p className="muted"><span className="loading-dots">Loading Webhooks</span></p>;
+    ? <p className="sp-note bad" role="alert">Could not load webhook settings: {loadError}</p>
+    : <Skeleton kinds={["rows"]} label="Loading Webhooks" />;
 
   const limits = settings.limits;
   const categories = settings.mapCategories?.length ? settings.mapCategories : FALLBACK_MAP_CATEGORIES;
   const scopeOptions = ALL_SCOPES.map((id) => ({ id, label: SCOPE_LABELS[id] }));
   const triggerOptions = ALL_TRIGGERS.map((id) => ({ id, label: TRIGGER_LABELS[id] }));
 
-  return <div className="wh">
+  const stored = settings.webhooks.map(toDraft);
+  const changes: PendingChange[] = [
+    ...drafts.flatMap((draft): PendingChange[] => {
+      const was = stored.find((entry) => entry.key === draft.key);
+      if (!was) return [{ label: `New Webhook: ${draft.name}`, revert: () => changeDrafts((current) => current.filter((entry) => entry.key !== draft.key)) }];
+      return comparable(was) === comparable(draft) ? [] : [{ label: `Webhook: ${draft.name}`, revert: () => update(draft.key, { ...was, lastDelivery: draft.lastDelivery }) }];
+    }),
+    ...stored.flatMap((was, at): PendingChange[] => drafts.some((draft) => draft.key === was.key) ? [] : [{ label: `Removed Webhook: ${was.name}`, revert: () => changeDrafts((current) => [...current.slice(0, at), was, ...current.slice(at)]) }]),
+    ...(interval !== String(settings.updateCheckMinutes) ? [{ label: "Update Check Interval", revert: () => { setIntervalValue(String(settings.updateCheckMinutes)); setCustomInterval(false); } }] : [])
+  ];
+  const dirty = changes.length > 0;
+  const { min, max } = limits.updateCheckMinutes;
+  const steps = INTERVALS.filter(([minutes]) => minutes >= min && minutes <= max);
+  const listed = steps.some(([minutes]) => String(minutes) === interval);
+
+  const rowOf = (draft: Draft, id: string) => {
+    const Icon = draft.type === "discord" ? MessageCircle : WebhookIcon;
+    return <>
+      <div className="sp-cell"><span className={`sp-set-tile ${draft.enabled ? "" : "off"}`} aria-hidden="true"><Icon size={17} /></span><div><strong id={id} data-no-translate>{draft.name || "Webhook"}</strong><small data-no-translate>{draft.url.trim() ? hostOf(draft.url) : draft.urlHint}</small></div></div>
+      <span className="hide-s sp-small">{draft.events.length} {draft.events.length === 1 ? "Event" : "Events"}</span>
+      <span className="hide-s sp-small sp-set-last"><span className={`sp-dot ${draft.lastDelivery ? draft.lastDelivery.ok ? "ok" : "failed" : ""}`} aria-hidden="true" /><span className={draft.lastDelivery && !draft.lastDelivery.ok ? "sp-bad" : "muted"}>{draft.lastDelivery ? deliveryText(draft.lastDelivery) : draft.id ? "No message sent since the Console started." : "Not saved yet"}</span></span>
+      <SettingSwitch labelledBy={id} checked={draft.enabled} onChange={(enabled) => update(draft.key, { enabled })} />
+    </>;
+  };
+  const openDraft = drafts.find((draft) => draft.key === opened?.key);
+
+  return <div className="sp-stack">
     {TIMEZONES}
-    <p className="muted wh-intro">
-      Post a message to Discord or any HTTPS endpoint when the server restarts, a map instance starts or stops, or a game or Console update is available. Each webhook has its own events and filters.
-    </p>
+    <section className="sp-card flush">
+      <div className="sp-card-head"><h2>Webhooks</h2><span className="sp-set-hint">Post to Discord or any HTTPS endpoint when something happens on the server.</span>
+        <button type="button" className="sp-btn primary sp-push" disabled={busy || drafts.length >= limits.maxWebhooks} title={drafts.length >= limits.maxWebhooks ? `At most ${limits.maxWebhooks} webhooks.` : undefined} onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Add Webhook</button></div>
+      {drafts.length === 0 ? <Empty icon={WebhookIcon} title="No Webhooks Yet">Add one to hear about restarts and updates in Discord.</Empty>
+        : <div className="sp-rows" role="list" aria-label="Webhooks">{drafts.map((draft) => <div role="listitem" key={draft.key}><div className="sp-row sp-set-hook" {...openable((origin) => setOpened({ key: draft.key, origin }), draft.name || "Webhook")}>{rowOf(draft, `hook-${draft.key}`)}</div></div>)}</div>}
+    </section>
+    <section className="sp-card"><div className="sp-flex between">
+      <div><h3 id="update-check-interval">Update Check Interval</h3><p className="sp-set-hint">How often the Console looks for game and Console updates to report.</p></div>
+      <div className="sp-set-interval">
+        <select aria-labelledby="update-check-interval" value={customInterval ? "custom" : interval} onChange={(event) => { setResult(null); if (event.target.value === "custom") setCustomInterval(true); else { setCustomInterval(false); setIntervalValue(event.target.value); } }}>
+          {!listed && !customInterval && <option value={interval}>{`Every ${interval} Minutes`}</option>}
+          {steps.map(([minutes, label]) => <option key={minutes} value={minutes}>{label}</option>)}
+          <option value="custom">Custom</option>
+        </select>
+        {customInterval && <label className="sp-field"><span>Minutes</span><input type="number" min={min} max={max} value={interval} onChange={(event) => { setIntervalValue(event.target.value); setResult(null); }} /></label>}
+      </div></div>
+    </section>
 
-    {drafts.length === 0 && <div className="wh-empty">
-      <strong>No webhooks configured yet.</strong>
-      <span className="muted">Add one to get notified in Discord or in your own tools.</span>
-    </div>}
-
-    {drafts.map((draft, index) => {
-      const open = Boolean(expanded[draft.key]);
-      const status = draft.lastDelivery ? (draft.lastDelivery.ok ? "ok" : "fail") : "none";
-      const mapOn = draft.events.includes("mapStarted") || draft.events.includes("mapStopped");
-      const restartOn = draft.events.includes("serverRestart");
-      const dailyOn = draft.events.includes("dailyReport");
-      const updatesOn = draft.events.includes("gameUpdate") || draft.events.includes("consoleUpdate");
-      return <article className={`wh-card${open ? " open" : ""}${draft.enabled ? "" : " paused"}`} key={draft.key} aria-label={`Webhook ${index + 1}`}>
-        <header className="wh-card-head">
-          <button type="button" className="wh-card-toggle" aria-expanded={open} aria-label={`${open ? "Collapse" : "Expand"} webhook ${index + 1}`}
-            onClick={() => setExpanded((current) => ({ ...current, [draft.key]: !open }))}>
-            <span className={`wh-status wh-status-${status}`} aria-hidden="true" />
-            <span className="wh-card-title">
-              <strong>{draft.name || "Webhook"}</strong>
-              <span className="muted">{draft.events.length} {draft.events.length === 1 ? "event" : "events"}{draft.hasUrl ? ` · ${draft.urlHint}` : ""}</span>
-            </span>
-            <span className={`wh-badge wh-badge-${draft.type}`}>{draft.type === "discord" ? "Discord" : "Generic JSON"}</span>
-            {open ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
-          </button>
-          <Switch label="Enabled" checked={draft.enabled} onChange={(checked) => update(draft.key, { enabled: checked })} />
-        </header>
-
-        {open && <div className="wh-card-body">
-          <section className="wh-block" aria-label="Connection">
-            <h4 className="wh-block-title">Connection</h4>
-            <div className="wh-fields">
-              <label>Name
-                <input value={draft.name} maxLength={60} onChange={(event) => update(draft.key, { name: event.target.value })} />
-              </label>
-              <div className="wh-field">
-                <span className="wh-field-label" id={`type-${draft.key}`}>Type</span>
-                <div className="wh-segmented" role="radiogroup" aria-labelledby={`type-${draft.key}`}>
-                  {(["discord", "generic"] as WebhookType[]).map((type) => <button type="button" key={type} role="radio" aria-checked={draft.type === type}
-                    onClick={() => update(draft.key, { type })}>{type === "discord" ? "Discord" : "Generic JSON"}</button>)}
-                </div>
-              </div>
-              <label className="wh-wide">Webhook URL
-                <SecretInput value={draft.url}
-                  placeholder={draft.hasUrl ? `Saved (${draft.urlHint}). Leave empty to keep it.` : draft.type === "discord" ? "https://discord.com/api/webhooks/..." : "https://..."}
-                  onChange={(event) => update(draft.key, { url: event.target.value })} />
-              </label>
-              {draft.type === "generic" && <label className="wh-wide" title="Adds an X-DuneDocker-Signature header so the receiver can verify each message.">Signing secret (optional)
-                <SecretInput value={draft.signingSecret} disabled={draft.removeSigningSecret}
-                  placeholder={draft.hasSigningSecret ? "Saved. Leave empty to keep it." : "At least 16 characters"}
-                  onChange={(event) => update(draft.key, { signingSecret: event.target.value })} />
-              </label>}
-              {draft.type === "generic" && draft.hasSigningSecret && <div className="wh-wide">
-                <Switch label="Remove signing secret" checked={draft.removeSigningSecret}
-                  onChange={(checked) => update(draft.key, { removeSigningSecret: checked, signingSecret: "" })} />
-              </div>}
-              {draft.type === "discord" && <>
-                <label title="Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on).">Mention role (ID, optional)
-                  <input value={draft.discordMentionRoleId} inputMode="numeric" placeholder="123456789012345678"
-                    onChange={(event) => update(draft.key, { discordMentionRoleId: event.target.value.replace(/\D/g, "").slice(0, 25) })} />
-                </label>
-                <div className="wh-field">
-                  <span className="wh-field-label" id={`mention-${draft.key}`}>Mention the role</span>
-                  <div className="wh-segmented" role="radiogroup" aria-labelledby={`mention-${draft.key}`}>
-                    {(["never", "failures", "always"] as MentionMode[]).map((mode) => <button type="button" key={mode} role="radio"
-                      aria-checked={draft.discordMentionOn === mode} disabled={!draft.discordMentionRoleId}
-                      onClick={() => update(draft.key, { discordMentionOn: mode })}>{MENTION_LABELS[mode]}</button>)}
-                  </div>
-                </div>
-              </>}
-            </div>
+    {opened && openDraft && <Expand key={opened.key} origin={opened.origin} label={openDraft.name || "Webhook"} width={900} height={780} className="sp-set-open" onClose={() => setOpened(null)} header={<div className="sp-row sp-set-hook">{rowOf(openDraft, "hook-open")}</div>}>
+      {(close) => { const draft = openDraft; return <>
+        <div className="sp-cols" style={{ "--sp-a": "1fr", "--sp-b": "1.15fr" } as React.CSSProperties}>
+          <section className="sp-stack" aria-label="Connection"><h3>Connection</h3>
+            <div className="sp-field"><span>Type</span><Segments label="Type" value={draft.type} onChange={(type) => update(draft.key, { type })} items={TYPES} /></div>
+            <label className="sp-field"><span>Name</span><input value={draft.name} maxLength={60} onChange={(event) => update(draft.key, { name: event.target.value })} /></label>
+            <SecretField label="Webhook URL" value={draft.url} placeholder={draft.hasUrl ? "Saved. Leave empty to keep it." : draft.type === "discord" ? "https://discord.com/api/webhooks/..." : "https://..."} onChange={(event) => update(draft.key, { url: event.target.value })} />
+            {draft.type === "discord" ? <>
+              <label className="sp-field" title="Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on)."><span>Mention Role</span><input value={draft.discordMentionRoleId} inputMode="numeric" placeholder="Role ID, optional" onChange={(event) => update(draft.key, { discordMentionRoleId: event.target.value.replace(/\D/g, "").slice(0, 25) })} /></label>
+              <div className="sp-field"><span id="hook-mention">Mention the Role</span><select aria-labelledby="hook-mention" value={draft.discordMentionOn} disabled={!draft.discordMentionRoleId} onChange={(event) => update(draft.key, { discordMentionOn: event.target.value as MentionMode })}>{(["never", "failures", "always"] as MentionMode[]).map((mode) => <option key={mode} value={mode}>{MENTION_LABELS[mode]}</option>)}</select></div>
+            </> : <>
+              <SecretField label="Signing Secret" note="Adds an X-DuneDocker-Signature header so the receiver can verify each message." value={draft.signingSecret} disabled={draft.removeSigningSecret} placeholder={draft.hasSigningSecret ? "Saved. Leave empty to keep it." : "Optional, at least 16 characters"} onChange={(event) => update(draft.key, { signingSecret: event.target.value })} />
+              {draft.hasSigningSecret && <Setting id="hook-unsign" title="Remove Signing Secret" checked={draft.removeSigningSecret} onChange={(checked) => update(draft.key, { removeSigningSecret: checked, signingSecret: "" })} />}
+            </>}
           </section>
-
-          <section className="wh-block" aria-label="Events">
-            <h4 className="wh-block-title">Events</h4>
-            <div className="wh-event-groups">
-              <EventGroup icon={<RotateCw size={18} />} title="Server restarts" description="When a restart finishes, started manually or automatically." active={restartOn}>
-                <Switch label="Server restart" checked={restartOn} onChange={() => toggleEvent(draft, "serverRestart")} />
-                {restartOn && <>
-                  <ChipGroup label="Scope" options={scopeOptions} selected={draft.restartScopes}
-                    onToggle={(scope) => update(draft.key, { restartScopes: toggled(draft.restartScopes, scope, ALL_SCOPES) })} />
-                  <ChipGroup label="Trigger" options={triggerOptions} selected={draft.restartTriggers}
-                    onToggle={(trigger) => update(draft.key, { restartTriggers: toggled(draft.restartTriggers, trigger, ALL_TRIGGERS) })} />
-                  <Switch label="Only failed restarts" checked={draft.restartFailuresOnly} onChange={(checked) => update(draft.key, { restartFailuresOnly: checked })} />
-                  {(!draft.restartScopes.length || !draft.restartTriggers.length) && <p className="attention-text wh-hint">Pick at least one scope and one trigger, or no restart is sent.</p>}
-                </>}
-              </EventGroup>
-
-              <EventGroup icon={<MapIcon size={18} />} title="Map instances" description="Dynamic maps the autoscaler or an admin starts and stops: Landsraad, dungeons, story, Deep Desert and more." active={mapOn}>
-                <div className="wh-switch-row">
-                  <Switch label="Map started" checked={draft.events.includes("mapStarted")} onChange={() => toggleEvent(draft, "mapStarted")} />
-                  <Switch label="Map stopped" checked={draft.events.includes("mapStopped")} onChange={() => toggleEvent(draft, "mapStopped")} />
-                </div>
-                {mapOn && <>
-                  <ChipGroup label="Map types" options={categories} selected={draft.mapCategories}
-                    onToggle={(category) => update(draft.key, { mapCategories: toggled(draft.mapCategories, category, categories.map((entry) => entry.id)) })} />
-                  <ChipGroup label="Trigger" options={triggerOptions} selected={draft.mapTriggers}
-                    onToggle={(trigger) => update(draft.key, { mapTriggers: toggled(draft.mapTriggers, trigger, ALL_TRIGGERS) })} />
-                  {(!draft.mapCategories.length || !draft.mapTriggers.length) && <p className="attention-text wh-hint">Pick at least one map type and one trigger, or no map message is sent.</p>}
-                </>}
-              </EventGroup>
-
-              <EventGroup icon={<Rocket size={18} />} title="Updates" description="When the update check finds a new version. Each version is announced once." active={updatesOn}>
-                <div className="wh-switch-row">
-                  <Switch label="Game update available" checked={draft.events.includes("gameUpdate")} onChange={() => toggleEvent(draft, "gameUpdate")} />
-                  <Switch label="Console update available" checked={draft.events.includes("consoleUpdate")} onChange={() => toggleEvent(draft, "consoleUpdate")} />
-                </div>
-              </EventGroup>
-
-              <EventGroup icon={<ChartNoAxesColumn size={18} />} title="Daily Report" description="One summary a day: map starts, restarts, failures and the most started maps of the last 24 hours." active={dailyOn}>
-                <Switch label="Daily Report" checked={dailyOn} onChange={() => toggleEvent(draft, "dailyReport")} />
-                {dailyOn && <div className="wh-report-time">
-                  <label>Time
-                    <input type="time" step="60" required value={draft.dailyReportTime} onChange={(event) => update(draft.key, { dailyReportTime: event.target.value })} />
-                  </label>
-                  <label>Timezone
-                    <input list="webhook-timezones" required value={draft.dailyReportTimezone} placeholder="UTC" onChange={(event) => update(draft.key, { dailyReportTimezone: event.target.value })} />
-                  </label>
-                </div>}
-              </EventGroup>
-            </div>
-          </section>
-
-          <footer className="wh-card-foot">
-            {draft.lastDelivery
-              ? <p className={draft.lastDelivery.ok ? "muted" : "attention-text"}>{deliveryText(draft.lastDelivery)}</p>
-              : <p className="muted">{draft.id ? "No message sent since the Console started." : "Save this webhook to send a test."}</p>}
-            <div className="action-row">
-              <button type="button" disabled={busy || !draft.id || dirty} title={dirty ? "Save your changes first." : undefined}
-                onClick={() => { void sendTest(draft); }}><Send size={15} aria-hidden="true" /> Send Test</button>
-              <button type="button" className="danger" disabled={busy}
-                onClick={() => changeDrafts((current) => current.filter((entry) => entry.key !== draft.key))}><Trash2 size={15} aria-hidden="true" /> Remove</button>
-              <InlineActionResult result={result} resultKey={`test-${draft.key}`} />
-            </div>
-          </footer>
-        </div>}
-      </article>;
-    })}
-
-    <button type="button" className="wh-add" disabled={busy || drafts.length >= limits.maxWebhooks} onClick={addWebhook}>
-      <Plus size={16} aria-hidden="true" /> Add Webhook
-    </button>
-
-    <div className="wh-save-bar">
-      <label className="wh-interval"><span className="wh-interval-label"><Clock size={15} aria-hidden="true" /> Update check interval (minutes)</span>
-        <input type="number" min={limits.updateCheckMinutes.min} max={limits.updateCheckMinutes.max} value={interval}
-          onChange={(event) => { setIntervalValue(event.target.value); markDirty(); }} />
-      </label>
-      <div className="action-row">
-        {dirty && <span className="muted wh-unsaved">Unsaved changes</span>}
-        <button type="button" disabled={busy || !dirty} onClick={() => { void save(); }}>{saving ? "Saving..." : "Save Webhooks"}</button>
-        <InlineActionResult result={result} resultKey="save" />
-      </div>
-    </div>
+          <section aria-label="Events"><h3>Events</h3>{EVENT_ORDER.map((event) => <div key={event}>
+            <Setting id={`hook-event-${event}`} title={EVENTS[event][0]} note={EVENTS[event][1]} checked={draft.events.includes(event)} onChange={() => toggleEvent(draft, event)} />
+            {event === "serverRestart" && draft.events.includes(event) && <div className="sp-set-sub" role="group" aria-label="Restart Filters">
+              <ChipGroup label="Scope" options={scopeOptions} selected={draft.restartScopes} onToggle={(scope) => update(draft.key, { restartScopes: toggled(draft.restartScopes, scope, ALL_SCOPES) })} />
+              <ChipGroup label="Trigger" options={triggerOptions} selected={draft.restartTriggers} onToggle={(trigger) => update(draft.key, { restartTriggers: toggled(draft.restartTriggers, trigger, ALL_TRIGGERS) })} />
+              <Setting id="hook-failures" title="Only Failed Restarts" checked={draft.restartFailuresOnly} onChange={(checked) => update(draft.key, { restartFailuresOnly: checked })} />
+              {(!draft.restartScopes.length || !draft.restartTriggers.length) && <p className="sp-set-warn">Pick at least one scope and one trigger, or no restart is sent.</p>}
+            </div>}
+            {event === "mapStopped" && (draft.events.includes("mapStarted") || draft.events.includes("mapStopped")) && <div className="sp-set-sub" role="group" aria-label="Map Filters">
+              <ChipGroup label="Map Types" options={categories} selected={draft.mapCategories} onToggle={(category) => update(draft.key, { mapCategories: toggled(draft.mapCategories, category, categories.map((entry) => entry.id)) })} />
+              <ChipGroup label="Trigger" options={triggerOptions} selected={draft.mapTriggers} onToggle={(trigger) => update(draft.key, { mapTriggers: toggled(draft.mapTriggers, trigger, ALL_TRIGGERS) })} />
+              {(!draft.mapCategories.length || !draft.mapTriggers.length) && <p className="sp-set-warn">Pick at least one map type and one trigger, or no map message is sent.</p>}
+            </div>}
+            {event === "dailyReport" && draft.events.includes(event) && <div className="sp-set-sub" role="group" aria-label="Daily Report Schedule"><div className="sp-form">
+              <label className="sp-field"><span>Time</span><input type="time" step="60" required value={draft.dailyReportTime} onChange={(change) => update(draft.key, { dailyReportTime: change.target.value })} /></label>
+              <label className="sp-field"><span>Timezone</span><input list="webhook-timezones" required value={draft.dailyReportTimezone} placeholder="UTC" onChange={(change) => update(draft.key, { dailyReportTimezone: change.target.value })} /></label>
+            </div></div>}
+          </div>)}</section>
+        </div>
+        <div className="sp-flex between sp-set-barspace">
+          <div className="sp-flex"><button type="button" className="sp-btn" disabled={busy || !draft.id || dirty} title={!draft.id ? "Save this webhook to send a test." : dirty ? "Save your changes first." : undefined} onClick={() => { void sendTest(draft); }}><Send size={16} aria-hidden="true" />Send Test Message</button>
+            <InlineActionResult result={result} resultKey={`test-${draft.key}`} /></div>
+          <button type="button" className="sp-btn ghost" disabled={busy} onClick={() => { close(); removeWebhook(draft); }}><Trash2 size={16} aria-hidden="true" />Remove Webhook</button>
+        </div>
+      </>; }}
+    </Expand>}
+    {adding && <AddWebhook onClose={() => setAdding(false)} onAdd={addWebhook} />}
+    <SaveBar changes={changes} saving={saving} blocked={busy} saveLabel="Save Webhooks" status={result?.key === "save" ? <InlineActionResult result={result} resultKey="save" /> : undefined}
+      onDiscard={() => { apply(settings); setResult(null); }} onSave={() => { void save(); }} />
   </div>;
+}
+
+function hostOf(url: string) {
+  try { return `${new URL(url.trim()).host}/…`; } catch { return ""; }
+}
+
+function AddWebhook({ onClose, onAdd }: { onClose: () => void; onAdd: (type: WebhookType, name: string, url: string) => void }) {
+  const [type, setType] = useState<WebhookType>("discord");
+  const [name, setName] = useState("Discord");
+  const [url, setUrl] = useState("");
+  const form = useId();
+  return <Dialog title="Add Webhook" width={480} onClose={onClose} footer={<><button type="button" className="sp-btn ghost" onClick={onClose}>Cancel</button><button type="submit" form={form} className="sp-btn primary" disabled={!/^https:\/\/\S+\.\S+/.test(url.trim()) || !name.trim()}>Add Webhook</button></>}>
+    <form id={form} className="sp-stack" onSubmit={(event) => { event.preventDefault(); onAdd(type, name.trim(), url.trim()); }}>
+      <div className="sp-field"><span>Type</span><Segments label="Type" value={type} onChange={(next) => { setType(next); if (/^(Discord|My Endpoint)$/.test(name)) setName(next === "discord" ? "Discord" : "My Endpoint"); }} items={TYPES} /></div>
+      <label className="sp-field"><span>Name</span><input value={name} maxLength={60} onChange={(event) => setName(event.target.value)} /></label>
+      <label className="sp-field"><span>Webhook URL</span><input value={url} autoComplete="off" spellCheck={false} placeholder={type === "discord" ? "https://discord.com/api/webhooks/..." : "https://..."} onChange={(event) => setUrl(event.target.value)} /><small>Stored on the server. It is never shown again after saving.</small></label>
+    </form>
+  </Dialog>;
 }

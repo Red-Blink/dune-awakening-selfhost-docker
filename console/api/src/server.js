@@ -35,16 +35,21 @@ import { buildDuneArgs, isDynamicServerService, parseVehicleList, runDockerLogs,
 import { createDb, hasExecutableStatement, isReadOnlySql, quoteIdentifier } from "./db.js";
 import * as duneDb from "./duneDb.js";
 import { audit, installAuditShutdownHooks, recordAdminHistory } from "./audit.js";
+import { readGuildChanges } from "./services/guildChanges.js";
+import { clearGuildOverview, guildOverview } from "./services/guildOverview.js";
+import { playerRosterDetails, requestedActorIds } from "./services/playerRosterDetails.js";
 import { redact, readOutputLines, maskSettingsSecrets } from "./redact.js";
 import { itemImagePath, buildingUnlockStatus, buildingUnlockStatusOf, customizationGrantStatus, customizationsListAnswer, isBuildingUnlockItem, isCustomizationGrantItem, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, planCustomizationGrant, resolveCatalogItem, resolveContainerCatalogItem, resolveItemVolume } from "./adminCatalog.js";
 import { buildBroadcastCommand, buildShutdownBroadcastCommand, publishCarePackageWhisper, publishServerCommand } from "./rmq.js";
 import { clearCarePackageHistory, enableCarePackage, ensureCarePackageServerPersona, grantEligibleCarePackages, grantCarePackage, retryCarePackageGrant, runCarePackageAutoScan, maintainCarePackageHistory, saveCarePackageConfig, carePackageCapabilities, carePackageConfig, carePackageEligiblePlayers, carePackageHistory } from "./carePackage.js";
 import { readJsonBody, readMultipartForm, readRawBody, streamRequestToFile } from "./httpSafety.js";
 import { buildMapStatusResponse, buildMapsListResponse, buildServerStatusResponse, parseBackupAutoStatus, parseBackupListRows, parseSystemBackupAutoStatus } from "./statusParsers.js";
-import { assertInstalledAddonPermission, fetchCommunityAddons, installCommunityAddon, installedAddonContentPath, listInstalledAddons, removeInstalledAddon, setInstalledAddonEnabled, syncInstalledAddonLifecycle, updateCommunityAddon } from "./addons.js";
+import { addonCover, assertInstalledAddonPermission, fetchCommunityAddons, installCommunityAddon, installedAddonContentPath, listInstalledAddons, removeInstalledAddon, setInstalledAddonEnabled, syncInstalledAddonLifecycle, updateCommunityAddon } from "./addons.js";
 import { ADDON_TEST_PREVIEW_PATH, createAddonTesting, TEST_ADDON_ACTIONS } from "./services/addonTesting.js";
 import { serveAddonTestContent } from "./http/addonTestContent.js";
-import { createHardwareStatusProvider, performanceSnapshot as collectPerformanceSnapshot } from "./services/performance.js";
+import { createHardwareStatusProvider, createUsageSampler, performanceSnapshot as collectPerformanceSnapshot } from "./services/performance.js";
+import { currentReleaseNotes } from "./services/releaseNotes.js";
+import { createPerformanceHistory } from "./services/performanceHistory.js";
 import { serveStatic, contentTypeForPath } from "./http/staticFiles.js";
 import { discoverServices } from "./services/serviceDiscovery.js";
 import { listSystemBackups, systemArchiveHash, systemBackupBundleMembers, systemBackupDir, validSystemArchiveName, validSystemBackupName } from "./services/systemBackups.js";
@@ -93,6 +98,7 @@ import { liveMapShipwrecks } from "./services/liveMapShipwrecks.js";
 import { resolveCoriolisCycle } from "./services/coriolisSeed.js";
 import { liveMapPoi } from "./services/liveMapPoi.js";
 import { deliverMapChatToRecipients } from "./services/mapChatDelivery.js";
+import { landsraadBoard } from "./services/landsraadBoard.js";
 import { applySavedLandsraadMilestonePreset, createLandsraadMilestoneReconciler, readLandsraadMilestonePreset, saveLandsraadMilestonePreset } from "./services/landsraadMilestones.js";
 import { exportBlueprint, importBlueprint, listBlueprints, deleteBlueprint } from "./blueprints.js";
 import { BaseBackupError, baseBackupHttpError, checkBaseBackupDeletable, deleteBaseBackup, exportBaseBackup, exportLiveBase, importBaseBackup, listBaseBackups, updateBaseBackup } from "./baseBackups.js";
@@ -110,7 +116,7 @@ import { createCommunityStats } from "./services/communityStats.js";
 import { createPublicDirectoryReporter, normalizeDiscordInvite, readDirectorySettings, readGameBuild } from "./services/publicDirectory.js";
 import { choamTerminalOverview, installChoamTerminals, removeChoamTerminals, setChoamTerminalPosition, clearChoamTerminalPosition, derivePlacementFromPlayer, evaluateCaptureFreshness } from "./services/choamTerminals.js";
 import { clearExchangeCache, exchangePlayerPrices, exchangeStats, listExchangeBoard, listExchangeItems, listExchangeListings, readExchangeConfig, saveExchangeConfig } from "./services/exchange.js";
-import { ensureExchangeHistory, exchangeTransactionOverview, listExchangeTransactions } from "./services/exchangeHistory.js";
+import { ensureExchangeHistory, exchangePriceTrends, exchangeTransactionOverview, listExchangeTransactions } from "./services/exchangeHistory.js";
 import { marketItemsRevision } from "./services/marketSeedPlans.js";
 import { listMarketExchanges, marketBotStatus, saveMarketBuybackSchedule, saveMarketSeedSchedule, decodeSeedPlanCsvUpload, exportMarketSeedPlanCsv, importMarketSeedPlanFromCsv, renameMarketSeedPlan, saveMarketSeedPlanAs, setActiveMarketSeedPlan } from "./services/exchangeMarket.js";
 import { marketBotSafetyBackupsEnabled, saveMarketBotSettings } from "./services/marketBotSettings.js";
@@ -119,15 +125,17 @@ import { buybackRestoreGeneration, checkBuybackRestore, checkInstantBuyback, ins
 import { createInstantBuybackLedger, listInstantBuybackPurchases, pauseInstantBuyback, resumeInstantBuyback, waitForInstantPurchase } from "./services/instantBuybackLedger.js";
 import { loadMarketSeedPlan } from "./addonSeedJob.js";
 import { readMarketItemOverrides, saveMarketItemOverrides, readUnsafeTemplateIds, readVendorOnlyTemplateIds, readContentByTemplate, marketContentPackStatus, listBotItemCatalogPickerItems, getOverrideRow, isRowEnabled, newItemKey, mergeMarketSeedPlanWithOverrides, readExcludedTemplateIds } from "./services/marketItemOverrides.js";
+import { createBaseSupplies } from "./services/baseSupplies.js";
 import { autoRefillPublicState, clampAutoRefillNextRun, createAutoRefillScheduler, setBaseAutoRefill } from "./services/autoRefill.js";
 import { autoRefillWaterPublicState, clampAutoRefillWaterNextRun, createAutoRefillWaterScheduler, readAutoRefillWaterState, setBaseAutoRefillWater, setCargoAutoRefillWater } from "./services/autoRefillWater.js";
 import { autoRefillSettingsView, saveAutoRefillSettings } from "./services/autoRefillSettings.js";
 import { calculateAlwaysOnHostMemorySafety } from "./services/hostMemorySafety.js";
-import { parseEffectiveGuildMemberLimit } from "./services/guildSettings.js";
+import { createGuildMemberLimitReader, parseEffectiveGuildMemberLimit } from "./services/guildSettings.js";
 import { parseEffectivePermissionLimit } from "./services/permissionSettings.js";
 import { createSharedDeleteBackup, flushBaseRefillQueues } from "./services/baseRefillFlush.js";
 import { verifyBaseBackupState } from "./services/baseBackupSafety.js";
 import { createSingleFlight } from "./services/singleFlight.js";
+import { createShortCache } from "./services/shortCache.js";
 import { createReadCommandCache } from "./services/readCommandCache.js";
 import { createStatusReads } from "./services/statusReads.js";
 import { banPlayer, bannedFlsIds, createPlayerBanEnforcer, playerBanFor, unbanPlayer } from "./services/playerBans.js";
@@ -377,6 +385,10 @@ const instantBuybackRunner = createInstantBuybackRunner(config, {
   marketJobRunning: () => addonJobScheduler.isRunning(),
   onPurchase: () => clearExchangeCache()
 });
+// Guilds and Chat ask for the directory every few seconds, per open tab.
+const guildDirectoryCache = createShortCache({ ttlMs: 10_000 });
+const priceTrendsCache = createShortCache({ ttlMs: 5 * 60_000 });
+const baseSupplies = createBaseSupplies({ getDb: () => db, repoRoot: config.repoRoot });
 const landsraadMilestoneReconciler = createLandsraadMilestoneReconciler(config, { getDb: () => db });
 const autoRefillScheduler = createAutoRefillScheduler({
   config,
@@ -491,6 +503,8 @@ const server = createServer(async (req, res) => {
 });
 
 runBackgroundTick("Combat history", () => combatHistory.tick());
+const performanceHistory = createPerformanceHistory({ sample: createUsageSampler() });
+performanceHistory.start();
 setInterval(() => { void combatHistory.tick(); }, 30_000).unref?.();
 setInterval(() => { void chatHistory.tick(); }, 5000).unref?.();
 
@@ -860,7 +874,6 @@ async function handleApi(req, res) {
   if (isPublicOrMeshI18nRoute(path, req.method)) {
     return handleI18nRoute({ req, res, path, url, config, auth, apiKeys, refuseApiKeyScope: apiKeyDenials.refuse, readJson, json });
   }
-
   // Runs BEFORE requireAuth: that couples session lookup with a CSRF check,
   // and CSRF does not apply to bearer auth. Returns null when there is no
   // bearer header so cookie requests fall through untouched; an invalid one
@@ -942,6 +955,7 @@ async function handleApi(req, res) {
   if (path.startsWith("/api/setup/tasks/")) return taskRoute(req, res, path);
 
   if (path === "/api/server/status") return serverStatusRoute(res, url);
+  if (path === "/api/server/performance/history") return json(res, 200, performanceHistory.snapshot());
   if (path === "/api/server/performance") return json(res, 200, await collectPerformanceSnapshot(config.repoRoot));
   if (path === "/api/server/restart-history" && req.method === "GET") {
     const scope = url.searchParams.get("scope") ?? "all";
@@ -1104,6 +1118,7 @@ async function handleApi(req, res) {
       return task(req, res, "updates", "selfUpdateApply", {});
     } catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "The public release could not be reinstalled.") }); }
   }
+  if (path === "/api/updates/release-notes" && req.method === "GET") return json(res, 200, await currentReleaseNotes(config.repoRoot, url.searchParams.get("version") || ""));
   if (path === "/api/updates/stack-progress") {
     try {
       const taskStartedAt = url.searchParams.get("startedAt");
@@ -1304,6 +1319,7 @@ async function handleApi(req, res) {
   }
   if (path === "/api/players") return dbJson(res, () => duneDb.listPlayers(db, {
     includeShortFlsIds: true,
+    actorIds: requestedActorIds(url.searchParams.get("actorIds")),
     q: url.searchParams.get("q") || "",
     page: url.searchParams.get("page") || 0,
     pageSize: url.searchParams.get("pageSize") || 50,
@@ -1313,6 +1329,7 @@ async function handleApi(req, res) {
     inactiveWeeks: url.searchParams.get("recentOnly") === "1" ? resolvePlayerInactiveWeeks(config.repoRoot) : null,
     bannedFlsIds: bannedFlsIds(config.repoRoot)
   }), { "cache-control": "no-store" });
+  if (path === "/api/players/roster-details" && req.method === "GET") return dbJson(res, () => playerRosterDetails(db, url.searchParams.get("ids")), { "cache-control": "no-store" });
   if (path === "/api/players/online") return dbJson(res, () => duneDb.listPlayers(db, {
     includeShortFlsIds: true,
     status: "online",
@@ -1336,6 +1353,36 @@ async function handleApi(req, res) {
     difficulty: url.searchParams.get("difficulty") ?? "",
     playerId: url.searchParams.get("playerId") ?? ""
   }));
+  if (path === "/api/guilds/directory" && req.method === "GET") return dbJson(res, async () => {
+    const [directory, memberLimit] = await Promise.all([guildDirectoryCache.get(() => duneDb.guildDirectory(db)), displayedGuildMemberLimit()]);
+    const visible = principalMay(req, "players:read") ? directory : duneDb.guildRosterOnly(directory);
+    // The directory is shared between sessions. Add grants to this response
+    // only, checking both the policy and the scope of a delegated key.
+    return { ...visible, memberLimit, permissions: {
+      edit: principalMay(req, "guilds:edit"),
+      membership: principalMay(req, "guilds:membership"),
+      rank: principalMay(req, "guilds:rank"),
+      disband: principalMay(req, "guilds:disband")
+    } };
+  }, { "cache-control": "no-store" });
+  if (path === "/api/guilds/overview" && req.method === "GET") return dbJson(res, () => guildOverview(db, config.auditLog), { "cache-control": "no-store" });
+  const guildView = req.method === "GET" && path.match(/^\/api\/guilds\/([^/]+)\/(bases|vehicles|storage|landsraad|changes)$/);
+  if (guildView) {
+    const guildId = decodeURIComponent(guildView[1]);
+    return dbJson(res, () => ({
+      bases: () => duneDb.listBases(db, { guildId, pageSize: 5000 }),
+      vehicles: () => duneDb.listVehicles(db, { guildId, pageSize: 200 }),
+      storage: () => duneDb.guildStorage(db, guildId),
+      landsraad: () => duneDb.guildLandsraad(db, guildId),
+      changes: () => readGuildChanges(config.auditLog, guildId)
+    })[guildView[2]](), { "cache-control": "no-store" });
+  }
+  if (path.match(/^\/api\/guilds\/[^/]+\/edit$/) && req.method === "POST") return guildMutationRoute(req, res, path, "guilds.edit", (guildId, body) => duneDb.editGuild(db, guildId, body));
+  if (path.match(/^\/api\/guilds\/[^/]+\/members\/rank$/) && req.method === "POST") return guildMutationRoute(req, res, path, "guilds.set-rank", (guildId, body) => duneDb.setGuildMemberRank(db, guildId, body.playerIds, body.roleId));
+  if (path.match(/^\/api\/guilds\/[^/]+\/members\/remove$/) && req.method === "POST") return guildMutationRoute(req, res, path, "guilds.remove-members", (guildId, body) => duneDb.removeGuildMembers(db, guildId, body.playerIds));
+  if (path.match(/^\/api\/guilds\/[^/]+\/members\/add$/) && req.method === "POST") return guildMutationRoute(req, res, path, "guilds.add-members", async (guildId, body) => duneDb.addGuildMembers(db, guildId, body.playerIds, body.roleId, await effectiveGuildMemberLimit()));
+  if (path.match(/^\/api\/guilds\/[^/]+\/invites\/[^/]+\/accept$/) && req.method === "POST") return guildMutationRoute(req, res, path, "guilds.accept-invite", async (guildId) => duneDb.acceptGuildInvite(db, guildId, decodeURIComponent(path.split("/")[5]), await effectiveGuildMemberLimit()));
+  if (path.match(/^\/api\/guilds\/[^/]+\/invites\/[^/]+$/) && req.method === "DELETE") return guildMutationRoute(req, res, path, "guilds.withdraw-invite", (guildId) => duneDb.withdrawGuildInvite(db, guildId, decodeURIComponent(path.split("/")[5])));
   if (path === "/api/guilds") return dbJson(res, () => duneDb.listGuilds(db, {
     q: url.searchParams.get("q") || "",
     page: url.searchParams.get("page") || 0,
@@ -1349,7 +1396,9 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/guilds\/[^/]+\/members\/[^/]+$/) && req.method === "DELETE") return guildRemoveMemberRoute(req, res, path);
   if (path.match(/^\/api\/guilds\/[^/]+$/) && req.method === "DELETE") return guildDisbandRoute(req, res, path);
   if (path.match(/^\/api\/guilds\/[^/]+\/members$/)) return dbJson(res, () => duneDb.guildMembers(db, decodeURIComponent(path.split("/")[3])));
-  if (path === "/api/bases") return dbJson(res, () => duneDb.listBases(db, {
+  if (path === "/api/bases/supplies" && req.method === "GET") return dbJson(res, () => baseSupplies.supplies({ fresh: url.searchParams.get("fresh") === "1" }));
+  if (path === "/api/bases") return dbJson(res, () => baseSupplies.page({
+    need: url.searchParams.get("need") || "",
     q: url.searchParams.get("q") || "",
     page: url.searchParams.get("page") || 0,
     pageSize: url.searchParams.get("pageSize") || 50,
@@ -1437,6 +1486,7 @@ async function handleApi(req, res) {
   }
   if (path === "/api/admin/map-chat-schedules") return scheduledMapMessagesRoute(req, res);
   if (path === "/api/admin/landsraad") return landsraadRoute(req, res, "overview");
+  if (path === "/api/admin/landsraad/board" && req.method === "GET") return dbJson(res, () => landsraadBoard(db));
   if (path === "/api/admin/landsraad/terms") return landsraadRoute(req, res, "terms", url);
   if (path === "/api/admin/landsraad/decrees") return landsraadRoute(req, res, "decrees");
   if (path === "/api/admin/landsraad/task-goal") return landsraadRoute(req, res, "task-goal");
@@ -1447,6 +1497,15 @@ async function handleApi(req, res) {
   if (path === "/api/admin/broadcast" && req.method === "POST") return broadcastRoute(req, res);
   if (path === "/api/admin/map-chat" && req.method === "POST") return mapChatRoute(req, res);
   if (path === "/api/admin/broadcast-shutdown" && req.method === "POST") return shutdownBroadcastRoute(req, res);
+  if (path === "/api/addons/cover" && req.method === "GET") {
+    const bytes = await addonCover(config, url.searchParams.get("id"), url.searchParams.get("sha256")).catch(() => null);
+    if (!bytes) return json(res, 404, { error: "Addon cover unavailable." });
+    res.writeHead(200, {
+      "content-type": "image/webp", "x-content-type-options": "nosniff",
+      "cache-control": "private, max-age=86400, immutable", "content-length": bytes.length
+    });
+    return res.end(bytes);
+  }
   if (path === "/api/addons/community") return json(res, 200, await fetchCommunityAddons(undefined, undefined, { refresh: url.searchParams.get("refresh") === "1" }));
   if (path === "/api/addons/installed") return json(res, 200, await installedAddonsRoute());
   if (action === "addons:testing") return addonTestingRoute(req, res, url);
@@ -1742,6 +1801,10 @@ async function handleApi(req, res) {
       ...exchangeOwnerFilters(),
       repoRoot: config.repoRoot
     });
+  });
+  if (path === "/api/exchange/price-trends" && req.method === "GET") return dbJson(res, () => {
+    const filters = exchangeOwnerFilters();
+    return priceTrendsCache.get(() => exchangePriceTrends(db, filters), JSON.stringify(filters));
   });
   if (path === "/api/exchange/transactions") return dbJson(res, () => {
     const interval = url.searchParams.has("from") || url.searchParams.has("to") || url.searchParams.has("account") ? {
@@ -5467,6 +5530,18 @@ async function playerCharacterRecoveryRoute(req, res, path) {
   }, { playerId });
 }
 
+async function effectiveGuildMemberLimit() {
+  const settings = await runDune(config, buildDuneArgs("userSettingsMapValues", { map: "Survival_1" }), { timeoutMs: 8000 });
+  return parseEffectiveGuildMemberLimit(settings.stdout);
+}
+
+const displayedGuildMemberLimit = createGuildMemberLimitReader(effectiveGuildMemberLimit);
+
+function guildMutationRoute(req, res, path, action, run) {
+  const guildId = decodeURIComponent(path.split("/")[3]);
+  return directDbMutation(req, res, action, null, (body) => run(guildId, body), { guildId });
+}
+
 async function guildPromoteRoute(req, res, path) {
   const parts = path.split("/");
   const guildId = decodeURIComponent(parts[3]);
@@ -7256,6 +7331,10 @@ async function directDbMutation(req, res, action, phrase, fn, meta = {}) {
   if (!applyMutationRateLimit(req, res, action)) return;
   try {
     const result = config.mockMode ? { ok: true, mock: true } : await fn(body);
+    if (action.startsWith("guilds.")) {
+      guildDirectoryCache.clear();
+      clearGuildOverview(db);
+    }
     audit(config, req, action, { ...meta, supported: true, result });
     // Every caller before base deletion leaves result.backupCreated unset, so
     // this defaults to false exactly as it did when the field was hardcoded.

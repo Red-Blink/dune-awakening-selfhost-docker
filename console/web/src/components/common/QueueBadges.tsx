@@ -1,3 +1,4 @@
+import { plural } from "../../lib/display";
 import { Car, Droplet, Fuel, KeyRound, Trash2 } from "lucide-react";
 
 // Every queued write applied while a map is down, rendered as one row of badges.
@@ -40,7 +41,6 @@ export function QueueBadges({ counts, labels = true, size = 13 }: {
   labels?: boolean;
   size?: number;
 }) {
-  const plural = (count: number, noun: string) => `${count.toLocaleString()} ${noun}${count === 1 ? "" : "s"}`;
   // Explicit trailing spaces after every badge: these are inline elements, so
   // without them the surrounding paragraph's text content runs together --
   // "1 water2 deletes", or "3pending" -- for a screen reader and for anyone

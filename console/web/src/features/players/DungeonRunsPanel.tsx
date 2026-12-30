@@ -1,25 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { errorText } from "../../lib/display";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Timer } from "lucide-react";
 import { dungeonsApi } from "../../api/dungeons";
 import type { DungeonLeaderboardEntry } from "../../api/dungeons";
 import { playersApi } from "../../api/players";
 import type { DungeonRun } from "../../api/players";
-import { DataTable, useSortableRows } from "../../components/common/DataTable";
-import { SegmentedControl } from "../../components/common/SegmentedControl";
+import { Empty, SearchExpand, Segments } from "../../spatial";
 import { dungeonDisplayName, formatDungeonDuration } from "./dungeonNames";
 
 type DungeonView = "leaderboard" | "runs";
 type PartyMember = DungeonRun["party"][number];
 type ResolvedPlayer = { actorId: string; name: string };
 
-const DUNGEON_VIEWS = [
-  { value: "leaderboard", label: "Leaderboard" },
-  { value: "runs", label: "All Runs" }
-] as const satisfies ReadonlyArray<{ value: DungeonView; label: string }>;
+const RUN_COLUMNS = { "--sp-cols": "44px 1.2fr 100px 1.6fr 1fr 80px" } as CSSProperties;
 const RUN_PAGE_SIZES = [25, 50, 100, 200] as const;
-
-function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
 
 // A number is taken as an actor id; anything else must name exactly one
 // character (an exact name match wins over a partial one).
@@ -129,8 +123,7 @@ export function DungeonRunsPanel({ onOpenPlayer, onError }: {
       members: entry.best.party,
       runs: entry.runCount
     }))
-    .sort((a, b) => a.dungeon.localeCompare(b.dungeon) || a.difficulty - b.difficulty);
-  const leaderboardSort = useSortableRows(leaderboardRows);
+    .sort((a, b) => b.difficulty - a.difficulty || a.best - b.best);
   // `total` and `count` are names the i18n extractor treats as numbers, so the
   // summary templates below are extracted with placeholders.
   const total = leaderboardRows.reduce((sum, row) => sum + row.runs, 0);
@@ -146,8 +139,6 @@ export function DungeonRunsPanel({ onOpenPlayer, onError }: {
     members: run.party
   }));
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-  const rangeStart = totalCount === 0 ? 0 : page * pageSize + 1;
-  const rangeEnd = Math.min(totalCount, (page + 1) * pageSize);
   const filtered = Boolean(dungeonId || difficulty !== null || player);
 
   function changeDungeon(next: string) {
@@ -185,110 +176,37 @@ export function DungeonRunsPanel({ onOpenPlayer, onError }: {
     setPage(0);
   }
 
-  function renderParty(count: unknown, members: PartyMember[]) {
-    return <span className="dungeon-party">
-      <span data-no-translate>{`${count} · `}</span>
-      {members.map((member, index) => <span key={member.controllerId}>
-        {index > 0 && ", "}
-        {!member.characterName?.trim()
-          ? <span title={`Controller ID: ${member.controllerId}`}>Unknown Character</span>
-          : member.actorId !== null
-            ? <button type="button" className="dungeon-party-link" data-no-translate onClick={() => onOpenPlayer({ actorId: member.actorId as number, characterName: member.characterName })}>{member.characterName}</button>
-            : <span data-no-translate>{member.characterName}</span>}
-      </span>)}
-    </span>;
+  function renderParty(members: PartyMember[]) {
+    return <>{members.map((member, index) => <span key={member.controllerId}>{index > 0 && ", "}{!member.characterName?.trim()
+      ? <span title={`Controller ID: ${member.controllerId}`}>Unknown Character</span>
+      : member.actorId !== null
+        ? <button type="button" className="sp-pl-link" data-no-translate onClick={() => onOpenPlayer({ actorId: member.actorId as number, characterName: member.characterName })}>{member.characterName}</button>
+        : <span data-no-translate>{member.characterName}</span>}</span>)}</>;
   }
 
-  function renderCell(row: Record<string, unknown>, col: string) {
-    if (col === "dungeon") return <span title={String(row.dungeonId)} data-no-translate>{String(row.dungeon)}</span>;
-    if (col === "best" || col === "duration") return <span data-no-translate>{formatDungeonDuration(Number(row[col]))}</span>;
-    if (col === "party") return renderParty(row.party, row.members as PartyMember[]);
-    return <span data-no-translate>{String(row[col])}</span>;
-  }
+  if (supported === false) return <section className="sp-card"><p className="muted">Dungeon runs aren't available on this database version.</p></section>;
+  if (loadFailed && supported === null) return <section className="sp-card"><div className="sp-flex between"><p className="sp-bad">Dungeon runs couldn't be loaded.</p><button type="button" className="sp-btn sm" onClick={() => setRefreshKey((key) => key + 1)}>Refresh</button></div></section>;
 
-  if (supported === false) return <p className="action-help-note">Dungeon runs aren't available on this database version.</p>;
-  if (loadFailed && supported === null) return <div className="action-row">
-    <p className="action-help-note danger">Dungeon runs couldn't be loaded.</p>
-    <button onClick={() => setRefreshKey((key) => key + 1)}>Refresh</button>
-  </div>;
-
-  return <div className="dungeon-runs-panel">
-    <div className="action-row dungeon-runs-filters">
-      <SegmentedControl name="dungeon-runs-view" ariaLabel="Dungeon Runs View" value={view} options={DUNGEON_VIEWS} onChange={setView} />
-      <select aria-label="Dungeon" value={dungeonId} onChange={(event) => changeDungeon(event.target.value)}>
-        <option value="">All Dungeons</option>
-        {dungeonOptions.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
-      </select>
-      <select aria-label="Difficulty" value={difficulty === null ? "" : String(difficulty)} onChange={(event) => changeDifficulty(event.target.value)}>
-        <option value="">All Difficulties</option>
-        {difficultyOptions.map((value) => <option key={value} value={value}>{value}</option>)}
-      </select>
-      <button onClick={() => setRefreshKey((key) => key + 1)}>Refresh</button>
-    </div>
-    <div className="action-row players-search-row">
-      <input
-        value={q}
-        onChange={(event) => {
-          ++playerSearchRequest.current;
-          setQ(event.target.value);
-        }}
-        onKeyDown={(event) => { if (event.key === "Enter") void submitPlayer(); }}
-        placeholder="Filter by Character Name or Actor ID"
-        aria-label="Filter by Character Name or Actor ID"
-      />
-      <button onClick={() => void submitPlayer()}>Search</button>
-      <button onClick={clearPlayer} disabled={!q && !player}>Clear</button>
-    </div>
-    {playerError && <p className="action-help-note danger" role="status">{playerError}</p>}
-    {player && <p className="action-help-note">Showing runs for <strong data-no-translate>{player.name}</strong></p>}
-
-    {view === "leaderboard" ? <>
-      <p className="action-help-note">{playerBoardFailed ? "Dungeon runs couldn't be loaded." : supported === null || playerBoardLoading
-        ? "Loading dungeon runs…"
-        : `${leaderboardRows.length.toLocaleString()} dungeon and difficulty pairs · ${total.toLocaleString()} runs`}</p>
-      {!playerBoardFailed && <DataTable
-        rows={leaderboardSort.sortedRows}
-        columns={["dungeon", "difficulty", "best", "party", "runs"]}
-        columnLabels={{ dungeon: "Dungeon", difficulty: "Difficulty", best: "Best Time", party: "Party", runs: "Runs" }}
-        sortColumn={leaderboardSort.sortColumn}
-        sortDirection={leaderboardSort.sortDirection}
-        onSort={leaderboardSort.onSort}
-        tableClassName="dungeon-runs-table"
-        rowKey={(row) => String(row.key)}
-        emptyMessage={supported === null || playerBoardLoading ? "Loading dungeon runs…" : filtered ? "No runs match these filters." : "No dungeon runs recorded."}
-        renderCell={renderCell}
-      />}
-    </> : <>
-      <p className="action-help-note">{loading
-        ? "Loading dungeon runs…"
-        : filtered
-        ? `${totalCount.toLocaleString()} of ${count.toLocaleString()} runs · Newest First`
-        : `${count.toLocaleString()} runs · Newest First`}</p>
-      <DataTable
-        rows={runRows}
-        columns={["dungeon", "difficulty", "duration", "party"]}
-        columnLabels={{ dungeon: "Dungeon", difficulty: "Difficulty", duration: "Duration", party: "Party" }}
-        tableClassName="dungeon-runs-table"
-        rowKey={(row) => String(row.completionId)}
-        emptyMessage={loading ? "Loading dungeon runs…" : filtered ? "No runs match these filters." : "No dungeon runs recorded."}
-        renderCell={renderCell}
-      />
-      <div className="panel-title players-pagination-footer">
-        <p className="action-help-note">Showing {rangeStart}-{rangeEnd} of {totalCount.toLocaleString()}</p>
-        <div className="database-pagination-controls">
-          <label className="compact-select">
-            Rows
-            <select value={String(pageSize)} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(0); }}>
-              {RUN_PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
-            </select>
-          </label>
-          <button disabled={page === 0} onClick={() => setPage(0)}>First</button>
-          <button disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button>
-          <span className="muted database-page-indicator">Page {page + 1} of {totalPages}</span>
-          <button disabled={page >= totalPages - 1} onClick={() => setPage(page + 1)}>Next</button>
-          <button disabled={page >= totalPages - 1} onClick={() => setPage(totalPages - 1)}>Last</button>
-        </div>
-      </div>
-    </>}
-  </div>;
+  const best = view === "leaderboard", waiting = best ? supported === null || playerBoardLoading : loading;
+  const summary = best ? `${leaderboardRows.length.toLocaleString()} dungeon and difficulty pairs · ${total.toLocaleString()} runs`
+    : filtered ? `${totalCount.toLocaleString()} of ${count.toLocaleString()} runs · Newest First` : `${count.toLocaleString()} runs · Newest First`;
+  const rows = best ? leaderboardRows.map((row, index) => ({ ...row, rank: index + 1, time: row.best, note: `${row.runs.toLocaleString()} run${row.runs === 1 ? "" : "s"}` }))
+    : runRows.map((row) => ({ ...row, key: String(row.completionId), rank: 0, time: row.duration, note: `${row.party} player${row.party === 1 ? "" : "s"}` }));
+  return <section className="sp-card flush" aria-label="Dungeon Runs">
+    <div className="sp-pl-tools"><Segments items={[{ id: "leaderboard", label: "Best Times" }, { id: "runs", label: "All Runs", count: totalRuns ? totalRuns.toLocaleString() : allEntries.length ? allEntries.reduce((sum, entry) => sum + entry.runCount, 0).toLocaleString() : undefined }]} value={view} onChange={setView} label="Dungeon Runs View" />
+      <div className="sp-flex sp-push"><select aria-label="Dungeon" value={dungeonId} onChange={(event) => changeDungeon(event.target.value)}><option value="">All Dungeons</option>{dungeonOptions.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select>
+        <select aria-label="Difficulty" value={difficulty === null ? "" : String(difficulty)} onChange={(event) => changeDifficulty(event.target.value)}><option value="">All Difficulties</option>{difficultyOptions.map((value) => <option key={value} value={value}>{value}</option>)}</select>
+        <SearchExpand value={q} label="Filter by Character Name or Actor ID" width={290} onChange={(value) => { if (!value) { clearPlayer(); return; } ++playerSearchRequest.current; setQ(value); }} onKeyDown={(event) => { if (event.key === "Enter") void submitPlayer(); }} /></div></div>
+    {playerError && <p className="sp-note bad sp-pl-note" role="status">{playerError}</p>}
+    {player && <p className="muted sp-pl-note">Showing runs for <strong data-no-translate>{player.name}</strong></p>}
+    <div className="sp-rows" style={RUN_COLUMNS} role="table" aria-label={best ? "Best Times" : "All Runs"}><div className="sp-rows-head" role="row"><span /><span role="columnheader">Dungeon</span><span role="columnheader">Difficulty</span><span role="columnheader">Party</span><span role="columnheader">{best ? "Recorded" : "Size"}</span><span className="right" role="columnheader">Time</span></div>
+      {best && playerBoardFailed ? <div className="sp-pl-empty"><p className="sp-bad">Dungeon runs couldn't be loaded.</p><button type="button" className="sp-btn sm" onClick={() => setRefreshKey((key) => key + 1)}>Refresh</button></div>
+        : waiting && (best || !rows.length) ? <p className="muted sp-pl-loading loading-dots" role="status">Loading Dungeon Runs</p>
+          : rows.length ? rows.map((row) => <div className="sp-row" role="row" key={row.key}><span className="sp-pl-rank sp-num hide-s">{row.rank || <Timer size={18} aria-hidden="true" />}</span>
+            <div className="sp-cell" role="cell"><div><strong title={row.dungeonId} data-no-translate>{row.dungeon}</strong><small className="sp-pl-only-m">Difficulty {row.difficulty} · {renderParty(row.members)}</small></div></div>
+            <span className="hide-s" role="cell"><span className={`sp-badge ${row.difficulty > 4 ? "warn" : ""}`}>Level {row.difficulty}</span></span><span className="hide-s" role="cell">{renderParty(row.members)}</span><span className="muted hide-s" role="cell">{row.note}</span><strong className="sp-num right" role="cell" data-no-translate>{formatDungeonDuration(row.time)}</strong></div>)
+            : <Empty icon={Timer} title="No Runs Found">{filtered ? "No runs match these filters." : "No dungeon runs recorded."}</Empty>}</div>
+    {!waiting && !(best && playerBoardFailed) && <div className="sp-pl-foot"><span className="muted sp-small">{summary}</span>{!best && totalCount > RUN_PAGE_SIZES[0] && <div className="sp-flex sp-push"><label className="sp-flex sp-small muted">Rows<select value={String(pageSize)} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(0); }}>{RUN_PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}</select></label>
+      <button type="button" className="sp-btn sm" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button><span className="muted sp-small">Page {page + 1} of {totalPages}</span><button type="button" className="sp-btn sm" disabled={page >= totalPages - 1} onClick={() => setPage(page + 1)}>Next</button></div>}</div>}
+  </section>;
 }

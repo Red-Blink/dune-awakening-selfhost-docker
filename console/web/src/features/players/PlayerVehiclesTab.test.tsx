@@ -132,7 +132,7 @@ describe("PlayerVehiclesTab", () => {
 
     fireEvent.click(await screen.findByLabelText("Show components for Owned Bike"));
     fireEvent.click(await screen.findByRole("tab", { name: "Permissions" }));
-    await screen.findByText("Kovalt", { selector: ".vehicles-permissions-owner-name" });
+    await screen.findByText("Kovalt", { selector: ".sp-access-name" });
 
     vi.mocked(vehiclesApi.setPermissions).mockResolvedValue({
       supported: true,
@@ -142,7 +142,7 @@ describe("PlayerVehiclesTab", () => {
     fireEvent.change(screen.getByPlaceholderText("Search a player to add"), { target: { value: "Leto" } });
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
     fireEvent.click(await screen.findByRole("button", { name: "Add Leto_A" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Save changes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save Changes" }));
 
     // ownedCount is derived from row.relationship, which can shift after a
     // rank change, so a save must refetch rather than trust stale rows.

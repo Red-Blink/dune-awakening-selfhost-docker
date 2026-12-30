@@ -1,14 +1,17 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, CircleAlert, CircleCheck, Copy, Download, ExternalLink, Gamepad2, LogIn, LogOut, RefreshCw, RotateCcw, ShieldCheck, SquareTerminal, Wrench } from "lucide-react";
+import { finishedTask, isTerminalTask } from "../../lib/tasks";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { CircleAlert, Copy, Download, ExternalLink, Layers, LogIn, LogOut, RefreshCw, ShieldCheck, Terminal, Wrench, X } from "lucide-react";
+import { playersApi } from "../../api/players";
 import { copyText } from "../../lib/clipboard";
 import { fetchConsoleAuthState } from "../../api/client";
 import { setupApi, type Task } from "../../api/setup";
 import { updatesApi, type QaBuild, type QaStatus, type StackUpdateProgress as StackUpdateRunProgress } from "../../api/updates";
-import { StatusPill } from "../../components/common/DisplayPrimitives";
 import { formatUiSentence, stripAnsi } from "../../lib/display";
 import { conciseTaskError } from "../../lib/taskDisplay";
 import { AutoGameUpdates } from "./AutoGameUpdates";
 import { UpdateHandoff } from "./UpdateHandoff";
+import { Actions, CheckDraw, Dialog, HoldButton, PageHead, type MenuItem } from "../../spatial";
+import "./spatial.css";
 import {
   canApplyUpdateStatus,
   gameAssetsMissing,
@@ -80,6 +83,11 @@ export function UpdatesPanel({
   const [qaBusy, setQaBusy] = useState(false);
   const [qaError, setQaError] = useState("");
   const [lastChecked, setLastChecked] = useState<Date | null>(null);
+  const [channelView, setChannelView] = useState<"release" | "qa" | "">("");
+  const [releaseNotes, setReleaseNotes] = useState<{ version: string; notes: string[] } | null>(null);
+  const [online, setOnline] = useState<number | null>(null);
+  const [embedded, setEmbedded] = useState(false);
+  const rootRef = useRef<HTMLElement>(null);
 
   async function checkGame(options: { fresh?: boolean } = {}) {
     setGameStatus({ status: "Checking...", current: "", latest: "", reason: "" });
@@ -118,6 +126,12 @@ export function UpdatesPanel({
     await startGameUpdate();
   }
 
+  // The button itself is held, and the card says what the update does.
+  async function applyHeldGameUpdate() {
+    try { await startGameUpdate(); }
+    catch (error) { setGameStatus((current) => ({ ...current, status: "Update Failed", reason: error instanceof Error ? error.message : String(error) })); }
+  }
+
   async function startGameUpdate() {
     setGameRepairError("");
     const response = await updatesApi.applyGame();
@@ -149,7 +163,7 @@ export function UpdatesPanel({
     setGameRepairError("");
     setGameRepairing(true);
     try {
-      const repair = await waitForLongTask((await updatesApi.fixSteamcmd()).task);
+      const repair = await finishedTask((await updatesApi.fixSteamcmd()).task, 3600);
       if (repair.status !== "succeeded") {
         setGameRepairError(conciseTaskError(repair));
         return;
@@ -183,7 +197,7 @@ export function UpdatesPanel({
 
   async function applyStackUpdate(reinstall = false) {
     const message = reinstall
-      ? "Reinstall the latest public Console release? The Console will briefly restart. Your server configuration and data will be preserved."
+      ? "Reinstall the latest public Console release? Local changes to Console files are replaced by the official release. The current files are backed up first. The Console will briefly restart. Your server configuration and data will be preserved."
       : "Apply the latest console update now?";
     if (!(await confirmConsoleUpdate(message, reinstall))) return;
     try {
@@ -266,6 +280,11 @@ export function UpdatesPanel({
     if (!gameUpdateTask || isTerminalTask(gameUpdateTask.status)) refreshGameStatus();
     if (!stackUpdateTask || isTerminalTask(stackUpdateTask.status)) refreshStackStatus();
     loadQaStatus().catch((error) => setQaError(error instanceof Error ? error.message : String(error)));
+    // Extras of this page. Without them the update itself still works.
+    let active = true;
+    setEmbedded(Boolean(rootRef.current?.closest(".skin-embedded-source")));
+    void Promise.resolve().then(() => playersApi.list({ status: "online", page: 0, pageSize: 1 })).then((result) => { if (active) setOnline(result?.statusCounts?.online ?? null); }).catch(() => undefined);
+    return () => { active = false; };
   }, []);
 
   // Another panel sent the operator here to install the game files. It still
@@ -453,82 +472,128 @@ export function UpdatesPanel({
   const gameChecking = /checking/i.test(gameStatus.status);
   const stackChecking = /checking/i.test(stackStatus.status);
   const installedStack = withInstalledVersion(stackStatus, installedConsoleVersion);
-  const gameNote = assetsMissing ? "" : gameCanApply ? "The game servers stop during the update and start again on the new build." : gameStatus.status === "Latest" ? "Your server runs the latest game build." : "";
-  const stackNote = stackCanApply ? "The Console restarts briefly. Your server configuration and data are preserved." : stackStatus.status === "Latest" && qaStatus?.channel.channel !== "qa" ? "You are using the latest public release." : "";
+  // The notes belong to the newest release: the one on offer, or the installed one when it is up to date.
+  const notesVersion = stackStatus.latest || stackStatus.current || installedConsoleVersion || "";
+  useEffect(() => {
+    if (stackChecking) return undefined;
+    let active = true;
+    void Promise.resolve().then(() => updatesApi.releaseNotes(notesVersion)).then((result) => { if (active) setReleaseNotes(Array.isArray(result?.notes) ? result : null); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [notesVersion, stackChecking]);
+  const qaPending = qaBusy || qaStatus?.status === "pending";
+  const installedChannel = qaStatus?.channel.channel === "qa" ? "qa" : "release";
+  const channel = channelView || installedChannel;
+  const newConsole = stackStatus.latest && !sameUpdateVersion(installedStack.current, stackStatus.latest) ? formatStackVersionLabel(stackStatus.latest) : "";
+  const consoleNote = stackCanApply ? <>{newConsole} is available. The Console restarts briefly, and your server configuration and data are preserved.</> : stackStatus.status === "Latest" && installedChannel !== "qa" ? "The latest public release." : installedChannel === "qa" ? qaStatus?.channel.label : "";
+  const checkedAt = lastChecked?.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const blockedReason = gameUpdateTask && gameUpdateBlockReason(gameUpdateTask);
+  const taskShown = gameUpdateTask && !blockedReason;
 
-  return <section className="panel updates-panel">
-    <div className="updates-heading">
-      <h2>Updates</h2>
-      <p>{gameChecking || stackChecking ? "Checking for updates..." : lastChecked ? <>Last checked at {lastChecked.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</> : ""}</p>
-      <div className="qa-login-actions">{qaAuthenticated ? <><span className="qa-authenticated"><ShieldCheck size={17} aria-hidden="true" /><span>{qaStatus.user?.username || "Discord User"}</span><span className="qa-auth-role">{qaStatus.user?.role || "QA Tester"}</span></span><button disabled={qaBusy || stackUpdateRunning} onClick={() => void logoutQa()}><LogOut size={16} aria-hidden="true" />Logout</button></> : <button className="qa-login-button" disabled={qaBusy} onClick={() => void loginQa()}><LogIn size={14} aria-hidden="true" />{qaBusy || qaStatus?.status === "pending" ? "Waiting for Discord..." : "QA Tester Login"}</button>}</div>
-      <button disabled={gameChecking || stackChecking || gameUpdateRunning || stackUpdateRunning} onClick={() => { void refreshGameStatus({ fresh: true }); void refreshStackStatus(); }}><RefreshCw size={16} aria-hidden="true" />Check for Updates</button>
-    </div>
-    {qaError && <div className="qa-login-feedback"><p className="danger-note qa-login-error">{qaError}</p></div>}
-    <div className="updates-cards">
-      <section className={`updates-card ${gameCanApply ? "available" : ""}`} aria-label="Game Update">
-        <div className="updates-card-title"><h3><Gamepad2 size={19} aria-hidden="true" />Game Update</h3><UpdateStatus status={assetsMissing ? "Not Installed" : gameStatus.status} /></div>
-        <UpdateHandoff checking={gameChecking} hasAction={gameCanApply || assetsMissing}>
-          {!assetsMissing && <UpdateVersions installedLabel="Installed Build" latestLabel="New Build" installed={updateDisplayValue(gameStatus, "current")} latest={gameStatus.latest && !sameUpdateVersion(gameStatus.current, gameStatus.latest) ? gameStatus.latest : ""} />}
-          {gameStatus.status === "Check Failed" && gameStatus.reason && !assetsMissing && <p className="danger-note">{gameStatus.reason}</p>}
-          {gameStatus.status === "Version details unavailable" && <p className="muted">{gameStatus.reason}</p>}
-          {assetsMissing && <p className="danger-note">The game files are not installed on this host, so nothing that needs the database or the game images can run. Install them to continue.</p>}
-          {gameNote && <p>{gameNote}</p>}
-          {gameCanApply && <button className="updates-primary" onClick={applyGameUpdate}><Download size={16} aria-hidden="true" />Apply Game Update</button>}
-          {/* Never gated on an update being available: the case this exists for
-              is a host with no game files at all, where the Steam check itself
-              fails and every "Update Available" condition is false. */}
-          {assetsMissing && <button className="updates-primary" disabled={gameUpdateRunning} onClick={installGameAssets}><Download size={16} aria-hidden="true" />Install Game Files</button>}
-        </UpdateHandoff>
-        {gameUpdateTask && <GameUpdateProgress task={gameUpdateTask} repairing={gameRepairing} repairError={gameRepairError} onDismiss={() => { setGameUpdateTask(null); setGameRepairError(""); void refreshGameStatus(); }} onRetry={gameUpdateTask.operation === "updateInstallAssets" ? installGameAssets : applyGameUpdate} onFixSteamcmd={fixSteamcmdAndRetry} formatResultTitle={formatResultTitle} formatResultMessage={formatResultMessage} />}
-        <div className="updates-card-links">
-          <button disabled={gameUpdateRunning || gameChecking} onClick={() => void refreshGameStatus({ fresh: true })}><RefreshCw size={15} aria-hidden="true" />Check Game Only</button>
-          {!assetsMissing && <button disabled={gameUpdateRunning} onClick={installGameAssets}><RotateCcw size={15} aria-hidden="true" />Reinstall Game Files</button>}
-        </div>
-      </section>
-      <section className={`updates-card ${stackCanApply ? "available" : ""}`} aria-label="Console Update">
-        <div className="updates-card-title"><h3><SquareTerminal size={19} aria-hidden="true" />Console Update</h3><UpdateStatus status={stackStatus.status} /></div>
-        <UpdateHandoff checking={stackChecking} hasAction={stackCanApply}>
-          <UpdateVersions installedLabel="Installed Version" latestLabel="New Version" installed={updateDisplayValue(installedStack, "current", formatStackVersionLabel)} latest={stackStatus.latest && !sameUpdateVersion(installedStack.current, stackStatus.latest) ? formatStackVersionLabel(stackStatus.latest) : ""} />
-          {(stackStatus.status === "Check Failed" || (stackStatus.status === "Update Failed" && stackUpdateTask?.status !== "failed")) && stackStatus.reason && <p className="danger-note">{stackStatus.reason}</p>}
+  const checkButton = <button type="button" className="sp-btn" disabled={gameChecking || stackChecking || gameUpdateRunning || stackUpdateRunning} onClick={() => { void refreshGameStatus({ fresh: true }); void refreshStackStatus(); }}><RefreshCw size={16} aria-hidden="true" />Check for Updates</button>;
+  const checkGameAgain = <button type="button" className="sp-btn ghost" disabled={gameUpdateRunning || gameChecking} onClick={() => void refreshGameStatus({ fresh: true })}><RefreshCw size={16} aria-hidden="true" />Check Again</button>;
+  const more: MenuItem[] = [
+    { icon: RefreshCw, label: "Check Game Only", disabled: gameUpdateRunning || gameChecking, run: () => void refreshGameStatus({ fresh: true }) },
+    { icon: RefreshCw, label: "Check Console Only", disabled: stackUpdateRunning || stackChecking, run: () => void refreshStackStatus() },
+    "-",
+    ...(assetsMissing ? [] : [{ icon: Wrench, label: "Reinstall Game Files", note: "Several GB, the database is not touched", disabled: gameUpdateRunning, run: () => void installGameAssets() }]),
+    { icon: Wrench, label: "Reinstall Console Files", note: "Replaces local changes with the official release", disabled: stackUpdateRunning, run: () => void applyStackUpdate(true) },
+    "-",
+    ...(qaAuthenticated
+      ? [{ heading: `${qaStatus.user?.username || "Discord User"} · ${qaStatus.user?.role || "QA Tester"}` }, { icon: LogOut, label: "Logout", disabled: qaBusy || stackUpdateRunning, run: () => void logoutQa() }]
+      : [{ icon: LogIn, label: qaPending ? "Waiting for Discord..." : "QA Tester Login", note: "Opens Discord", disabled: qaBusy, run: () => void loginQa() }])
+  ];
+  const actions = <Actions secondary={checkButton} more={more} moreLabel="Maintenance" />;
+
+  const [headline, lead] = assetsMissing ? ["The Game Files Are Not Installed", "Nothing that needs the database or the game images can run on this host. Install the game files to continue."]
+    : gameCanApply ? [<>Build <span className="sp-num">{gameStatus.latest}</span> Is Ready to Install</>, "Players who already updated their game cannot join until the server runs the same build. The game servers stop during the update, and online players are disconnected."]
+    : gameStatus.status === "Latest" ? ["The Game Is Up to Date", <>Build <span className="sp-num">{gameStatus.current}</span> is installed.{checkedAt && <> Steam was checked at {checkedAt}.</>}</>]
+    : gameStatus.status === "Update Failed" ? ["The Update Did Not Start", gameStatus.reason]
+    : gameStatus.status === "Check Failed" ? ["Steam Could Not Be Checked", gameStatus.reason]
+    : gameStatus.status === "Update Available" || gameStatus.status === "Completed" ? [<>Build <span className="sp-num">{updateDisplayValue(gameStatus, "current")}</span> Is Installed</>, ""]
+    : [gameStatus.status, gameStatus.reason];
+
+  return <>
+    <PageHead title="Updates" intro="Keep the game and the Console current. Everything the server needs is backed up first.">{actions}</PageHead>
+    <section className="sp-updates" ref={rootRef}>
+    {embedded && actions}
+    {qaError && <p className="sp-note bad">{qaError}</p>}
+    {blockedReason && <div key={gameUpdateTask.id} className="game-update-blocked-notice" role="status" style={{ animationDuration: `${UPDATE_RESULT_DISMISS_MS}ms` }}>
+      <ShieldCheck size={18} aria-hidden="true" />
+      <div><strong>Game Update Paused</strong><p>{blockedReason}</p></div>
+    </div>}
+    <section className="sp-card sp-updates-hero" aria-label="Game Update" aria-live="polite">
+      {taskShown ? <GameUpdateProgress task={gameUpdateTask} latest={gameStatus.latest} repairing={gameRepairing} repairError={gameRepairError} onDismiss={() => { setGameUpdateTask(null); setGameRepairError(""); void refreshGameStatus(); }} onRetry={gameUpdateTask.operation === "updateInstallAssets" ? installGameAssets : applyGameUpdate} onFixSteamcmd={fixSteamcmdAndRetry} formatResultTitle={formatResultTitle} formatResultMessage={formatResultMessage} />
+        : <UpdateHandoff checking={gameChecking} hasAction={gameCanApply || assetsMissing}><div className="sp-updates-offer">
+          <div><p className="muted">Game Update</p><h2 className="sp-updates-headline">{headline}</h2>{lead && <p className="sp-updates-lead">{lead}</p>}
+            {gameCanApply && <dl className="sp-updates-facts"><div><dt>Installed</dt><dd className="sp-num">{updateDisplayValue(gameStatus, "current")}</dd></div><div><dt>Last Checked</dt><dd className="sp-num">{checkedAt || "Just Now"}</dd></div><div><dt>Safety Backup</dt><dd>Made First</dd></div>{online !== null && <div><dt>Players Online</dt><dd className="sp-num">{online}</dd></div>}</dl>}</div>
+          {gameCanApply ? <div className="sp-updates-act"><HoldButton className="sp-btn primary sp-updates-big" onConfirm={() => { void applyHeldGameUpdate(); }}><Download size={18} aria-hidden="true" />Hold to Update</HoldButton>{checkGameAgain}</div>
+            /* Never gated on an update being available: the case this exists for
+               is a host with no game files at all, where the Steam check itself
+               fails and every "Update Available" condition is false. */
+            : assetsMissing ? <div className="sp-updates-act"><button type="button" className="sp-btn primary sp-updates-big" disabled={gameUpdateRunning} onClick={installGameAssets}><Download size={18} aria-hidden="true" />Install Game Files</button>{checkGameAgain}</div>
+            : gameStatus.status === "Latest" ? <span className="sp-updates-ok"><CheckDraw big /></span> : <div className="sp-updates-act">{checkGameAgain}</div>}
+        </div></UpdateHandoff>}
+    </section>
+    <div className="sp-cols" style={{ "--sp-a": "1.55fr", "--sp-b": "1fr" } as CSSProperties}>
+      <AutoGameUpdates waitForTask={waitForTask} parseKeyValueText={parseKeyValueText} formatTimerStatus={formatTimerStatus} commandStatusSummary={commandStatusSummary} taskTechnicalDetails={taskTechnicalDetails} formatResultTitle={formatResultTitle} />
+      <section className="sp-card sp-updates-console" aria-label="Console Update">
+        <div className="sp-card-head"><Layers size={18} aria-hidden="true" /><h2>Console Update</h2><span className="sp-push"><UpdateStatus status={stackStatus.status} /></span></div>
+        <div className="sp-stack">
+        <UpdateHandoff checking={stackChecking} hasAction={stackCanApply}><div className="sp-stack">
+          <div><strong className="sp-updates-ver sp-num">{updateDisplayValue(installedStack, "current", formatStackVersionLabel)}</strong>{consoleNote && <p className="muted">{consoleNote}</p>}</div>
+          {(stackStatus.status === "Check Failed" || (stackStatus.status === "Update Failed" && stackUpdateTask?.status !== "failed")) && stackStatus.reason && <p className="sp-note bad">{stackStatus.reason}</p>}
           {stackStatus.status === "Version details unavailable" && <p className="muted">{stackStatus.reason}</p>}
-          {stackNote && <p>{stackNote}</p>}
-          {stackCanApply && <button className="updates-primary" onClick={() => void applyStackUpdate()}><Download size={16} aria-hidden="true" />Apply Console Update</button>}
-        </UpdateHandoff>
+          {stackCanApply && <button type="button" className="sp-btn primary" onClick={() => void applyStackUpdate()}><Download size={16} aria-hidden="true" />Install {newConsole}</button>}
+        </div></UpdateHandoff>
         {stackUpdateTask && <StackUpdateProgress task={stackUpdateTask} helperProgress={stackHelperProgress} refreshCountdown={stackUpdateRefreshCountdown} onDismiss={() => { setStackUpdateTask(null); void refreshStackStatus(); }} onRetry={stackUpdateTask.operation === "selfUpdateQaApply" ? applyQaUpdate : applyStackUpdate} formatResultTitle={formatResultTitle} formatResultMessage={formatResultMessage} />}
-        <div className="updates-card-footer">
-          <div className="updates-channel"><span>Update Channel</span><strong>{qaStatus?.channel.label || "Public Release"}</strong></div>
-          {qaAuthenticated && <div className="qa-build-row"><div><strong>Latest GitHub Pre-Release</strong><span>{qaBuild ? `${qaBuild.shortSha} · ${qaBuild.status}` : "Checking..."}</span>{qaBuild?.reason && !qaBuild.ready && <small>{qaBuild.reason}</small>}{qaBuild?.commitUrl && <a href={qaBuild.commitUrl} target="_blank" rel="noreferrer">View Commit</a>}</div><button className="qa-apply-button" disabled={stackUpdateRunning || !qaBuild?.ready || !qaBuild.updateAvailable} title={qaApplyReason} onClick={() => void applyQaUpdate()}>Apply Pre-Release</button></div>}
-          <div className="updates-card-links">
-            <button disabled={stackUpdateRunning || stackChecking} onClick={() => void refreshStackStatus()}><RefreshCw size={15} aria-hidden="true" />Check Console Only</button>
-            <button disabled={stackUpdateRunning} onClick={() => void applyStackUpdate(true)}><RotateCcw size={15} aria-hidden="true" />Reinstall Console Files</button>
-            {stackReleaseNotes && <a href={stackReleaseNotes} target="_blank" rel="noreferrer"><ExternalLink size={15} aria-hidden="true" />Patch Notes</a>}
-          </div>
+        <label className="sp-field"><span>Update Channel</span><select value={channel} disabled={stackUpdateRunning} onChange={(event) => setChannelView(event.target.value as "release" | "qa")}><option value="release">Public Release</option><option value="qa">GitHub Pre-Release</option></select></label>
+        {channel === "release" && installedChannel === "qa" && <><p className="muted">This Console runs a pre-release.</p><button type="button" className="sp-btn" disabled={stackUpdateRunning} onClick={() => void applyStackUpdate(true)}><Download size={16} aria-hidden="true" />Install Public Release</button></>}
+        {channel === "qa" && (qaAuthenticated ? <div className="sp-stack-s"><p className="muted">{qaBuild ? <><span className="sp-mono">{qaBuild.shortSha}</span> · {qaBuild.status}</> : "Checking..."}{qaBuild?.commitUrl && <> · <a href={qaBuild.commitUrl} target="_blank" rel="noreferrer">View Commit</a></>}</p>
+            {qaApplyReason && <p className="muted">{qaApplyReason}</p>}
+            <button type="button" className="sp-btn primary" disabled={stackUpdateRunning || !qaBuild?.ready || !qaBuild.updateAvailable} title={qaApplyReason} onClick={() => void applyQaUpdate()}><Download size={16} aria-hidden="true" />Apply Pre-Release</button></div>
+          : <div className="sp-stack-s"><p className="muted">Pre-releases may contain unfinished features and are open to QA testers.</p><button type="button" className="sp-btn" disabled={qaBusy} onClick={() => void loginQa()}><LogIn size={16} aria-hidden="true" />{qaPending ? "Waiting for Discord..." : "Log In With Discord"}</button></div>)}
+        {(Boolean(releaseNotes?.notes.length) || stackReleaseNotes) && <details className="sp-more" open><summary>Patch Notes{releaseNotes?.notes.length ? <> for <span className="sp-num">{releaseNotes.version}</span></> : null}</summary>
+          {Boolean(releaseNotes?.notes.length) && <ul className="sp-updates-notes" tabIndex={0} aria-label={`Patch Notes for ${releaseNotes?.version}`}>{releaseNotes?.notes.map((note) => <li key={note}>{note}</li>)}</ul>}
+          {stackReleaseNotes && <a className="sp-updates-link" href={stackReleaseNotes} target="_blank" rel="noreferrer"><ExternalLink size={15} aria-hidden="true" />Patch Notes on GitHub</a>}</details>}
         </div>
       </section>
     </div>
-    <AutoGameUpdates waitForTask={waitForTask} parseKeyValueText={parseKeyValueText} formatTimerStatus={formatTimerStatus} commandStatusSummary={commandStatusSummary} taskTechnicalDetails={taskTechnicalDetails} formatResultTitle={formatResultTitle} />
-  </section>;
+    </section>
+  </>;
+}
+
+/** Real progress of the running task as a ring, and a drawn check once the server reported success. */
+function ProgressRing({ percent, label, state, note }: { percent: number; label: string; state: "running" | "ok" | "fail"; note?: string }) {
+  return <div className={`sp-updates-ring ${state}`} role="progressbar" aria-label={label} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+    <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="53" /><circle cx="60" cy="60" r="53" pathLength={100} strokeDasharray={100} strokeDashoffset={100 - percent} /></svg><div><strong className="sp-num">{percent}%</strong>{note && <small>{note}</small>}</div></div>;
 }
 
 function UpdateStatus({ status }: { status: string }) {
-  let tone = "";
-  let icon: ReactNode = null;
-  if (/checking|updating|installing/i.test(status)) { tone = "running"; icon = <RefreshCw size={15} aria-hidden="true" />; }
-  else if (status === "Latest") { tone = "ok"; icon = <CircleCheck size={15} aria-hidden="true" />; }
-  else if (status === "Update Available") { tone = "available"; icon = <Download size={15} aria-hidden="true" />; }
-  else if (/failed|not installed/i.test(status)) { tone = "failed"; icon = <CircleAlert size={15} aria-hidden="true" />; }
-  return <span className={`updates-status ${tone}`} role="status"><span key={status}>{icon}{status === "Latest" ? "Up to Date" : status}</span></span>;
+  const tone = status === "Latest" ? "ok" : /failed|not installed/i.test(status) ? "bad" : status === "Update Available" ? "warn" : "";
+  return <span className={`sp-badge ${tone}`} role="status">{status === "Latest" ? "Up to Date" : status}</span>;
 }
 
-function UpdateVersions({ installedLabel, latestLabel, installed, latest }: { installedLabel: string; latestLabel: string; installed: string; latest: string }) {
-  return <div className={`updates-versions ${latest ? "has-new" : ""}`}>
-    <div><span>{installedLabel}</span><strong>{installed}</strong></div>
-    {latest && <><ArrowRight size={18} aria-hidden="true" /><div><span>{latestLabel}</span><strong>{latest}</strong></div></>}
-  </div>;
+// Each step begins with a line the update script prints; installing files alone skips the ones that touch the server.
+const GAME_STEPS: { title: string; note: string; begins: RegExp; only?: "update" | "install" }[] = [
+  { title: "Check Disk Space", note: "Before anything is downloaded", begins: /=== Check Docker volume free space/i },
+  { title: "Create Safety Backup", note: "Game database", begins: /=== Create pre-update database backup/i, only: "update" },
+  { title: "Stop Game Servers", note: "World state is saved first", begins: /=== Stop game servers before update/i, only: "update" },
+  { title: "Download Server Files", note: "From Steam", begins: /=== Download\/update server files with SteamCMD/i },
+  { title: "Load Game Images", note: "Replaces the old build", begins: /=== Load updated Funcom image tarballs/i, only: "install" },
+  { title: "Update the Database", note: "Migrations for the new build", begins: /=== Run database update\/migration/i, only: "update" },
+  { title: "Restart the Battlegroup", note: "Maps come back one by one", begins: /=== Restarting Dune stack/i, only: "update" }
+];
+export function gameUpdateSteps(task: Task) {
+  const text = stripAnsi(task.logLines.map((line) => line.line).join("\n"));
+  const steps = GAME_STEPS.filter((step) => !step.only || (step.only === "install") === (task.operation === "updateInstallAssets"));
+  const current = task.status === "succeeded" ? steps.length : steps.reduce((last, step, index) => step.begins.test(text) ? index : last, 0);
+  const stopped = ["failed", "cancelled"].includes(task.status);
+  return steps.map((step, index) => ({ ...step, state: index < current ? "past" : index > current ? "" : stopped ? "failed" : "now" }));
 }
 
 function GameUpdateProgress({
   task,
+  latest,
   repairing,
   repairError,
   onRetry,
@@ -536,40 +601,31 @@ function GameUpdateProgress({
   onDismiss,
   formatResultTitle,
   formatResultMessage
-}: { task: Task; repairing: boolean; repairError: string; onRetry: () => Promise<void>; onFixSteamcmd: () => Promise<void>; onDismiss: () => void; formatResultTitle: (value: unknown, pending?: boolean) => string; formatResultMessage: (value: unknown) => string }) {
-  const blockedReason = gameUpdateBlockReason(task);
-  if (blockedReason) return <div key={task.id} className="game-update-blocked-notice" role="status" style={{ animationDuration: `${UPDATE_RESULT_DISMISS_MS}ms` }}>
-    <ShieldCheck size={18} aria-hidden="true" />
-    <div><strong>Game Update Paused</strong><p>{blockedReason}</p></div>
-  </div>;
+}: { task: Task; latest: string; repairing: boolean; repairError: string; onRetry: () => Promise<void>; onFixSteamcmd: () => Promise<void>; onDismiss: () => void; formatResultTitle: (value: unknown, pending?: boolean) => string; formatResultMessage: (value: unknown) => string }) {
+  const [logOpen, setLogOpen] = useState(false);
   const progress = summarizeGameUpdateProgress(task);
   const running = !isTerminalTask(task.status);
   const repairable = task.status === "failed" && isSteamcmdManifestFailure(task);
   const updateLog = task.logLines.slice(-160).map((line) => line.line).join("\n").trim();
-  return <div className={`result-panel game-update-progress result-${task.status === "succeeded" ? "ok" : task.status === "failed" ? "fail" : "running"}`} aria-live="polite">
-    <div className="panel-title">
-      <h4 className={running ? "loading-dots" : ""}>{formatResultTitle(progress.title, running)}</h4>
-      <StatusPill value={task.status === "failed" ? "Failed" : task.status === "cancelled" ? "Cancelled" : task.status === "succeeded" ? "Succeeded" : "Running"} />
-    </div>
-    <div className="progress-row">
-      <div className="progress-track" aria-label={`Game update progress ${progress.percent}%`}>
-        <div className="progress-fill" style={{ width: `${progress.percent}%` }} />
+  const steps = gameUpdateSteps(task), step = steps.findIndex((entry) => entry.state === "now") + 1;
+  const logButton = <button type="button" className="sp-btn ghost" onClick={() => setLogOpen(true)}><Terminal size={16} aria-hidden="true" />Update Log</button>;
+  const log = logOpen && <Dialog title="Update Log" width={760} onClose={() => setLogOpen(false)} footer={<button type="button" className="sp-btn" onClick={() => setLogOpen(false)}>Close</button>}><pre className="sp-updates-log">{updateLog || "Waiting for game update output..."}</pre></Dialog>;
+  if (task.status === "succeeded") return <div className="sp-updates-finish"><CheckDraw big /><h2 className="sp-updates-headline">{formatResultTitle(progress.title)}</h2><p className="muted">{formatResultMessage(progress.message)}</p><div className="sp-flex"><button type="button" className="sp-btn primary" onClick={onDismiss}>Done</button>{logButton}</div>{log}</div>;
+  return <div className="sp-updates-flow">
+    <ProgressRing percent={progress.percent} label={`Game update progress ${progress.percent}%`} state={running ? "running" : "fail"} note={running ? `Step ${step} of ${steps.length}` : task.status === "cancelled" ? "Cancelled" : "Failed"} />
+    <div className="sp-stack">
+      <div><h2 className="sp-updates-headline">{running && latest && task.operation === "updateApply" ? <>Installing Build <span className="sp-num">{latest}</span></> : <span className={running ? "loading-dots" : ""}>{formatResultTitle(progress.title, running)}</span>}</h2>
+        <p className={running ? "muted" : "sp-updates-lead"}>{formatResultMessage(progress.message)}{running && <> <span>You can leave this page. The update keeps running.</span></>}</p></div>
+      <ol className="sp-updates-steps">{steps.map((entry, index) => <li key={entry.title} className={entry.state} aria-current={entry.state === "now" ? "step" : undefined}><span className="sp-updates-mark">{entry.state === "past" ? <CheckDraw /> : entry.state === "now" ? <span className="sp-spinner" /> : entry.state === "failed" ? <X size={15} aria-hidden="true" /> : index + 1}</span><div><strong>{entry.title}</strong><small>{entry.note}</small></div></li>)}</ol>
+      {repairing && <p className="muted loading-dots">{formatUiSentence("Fixing SteamCMD", true)}</p>}
+      {repairError && <p className="sp-note bad" role="alert"><strong>The game update was not retried.</strong> <span>{repairError}</span></p>}
+      <div className="sp-flex">
+        {repairable && <button type="button" className="sp-btn primary" disabled={repairing} onClick={onFixSteamcmd}><Wrench size={16} aria-hidden="true" />Fix SteamCMD and Retry</button>}
+        {task.status === "failed" && <button type="button" className="sp-btn" disabled={repairing} onClick={onRetry}>Retry Game Update</button>}
+        {!running && <button type="button" className="sp-btn" disabled={repairing} onClick={onDismiss}>Dismiss</button>}
+        {logButton}
       </div>
-      <strong>{progress.percent}%</strong>
-    </div>
-    <p>{formatResultMessage(progress.message)}</p>
-    {repairing && <p className="muted loading-dots">{formatUiSentence("Fixing SteamCMD", true)}</p>}
-    {repairError && <p className="danger-note" role="alert"><strong>The game update was not retried.</strong> <span>{repairError}</span></p>}
-    {task.status === "failed" && <div className="action-line">
-      {repairable && <button className="updates-primary" disabled={repairing} onClick={onFixSteamcmd}><Wrench size={16} aria-hidden="true" />Fix SteamCMD and Retry</button>}
-      <button disabled={repairing} onClick={onRetry}>Retry Game Update</button>
-      <button disabled={repairing} onClick={onDismiss}>Dismiss</button>
-    </div>}
-    {task.status === "cancelled" && <div className="action-line"><button onClick={onDismiss}>Dismiss</button></div>}
-    <details className="task-technical-details update-log-details">
-      <summary>Update Log</summary>
-      <pre className="log-box">{updateLog || "Waiting for game update output..."}</pre>
-    </details>
+    </div>{log}
   </div>;
 }
 
@@ -766,18 +822,11 @@ function StackUpdateProgress({
   }
   const running = !["failed", "cancelled"].includes(task.status) && (!isTerminalTask(task.status) || (isDetachedStackUpdateTask(task) && refreshCountdown === null));
   const resultState = task.status === "failed" ? "fail" : refreshCountdown !== null || (task.status === "succeeded" && !isDetachedStackUpdateTask(task)) ? "ok" : "running";
-  return <div className={`result-panel stack-update-progress result-${resultState}`} aria-live="polite">
-    <div className="panel-title">
-      <h4 className={running ? "loading-dots" : ""}>{formatResultTitle(progress.title, running)}</h4>
-      <StatusPill value={task.status === "failed" ? "Failed" : task.status === "cancelled" ? "Cancelled" : refreshCountdown !== null ? "Succeeded" : "Running"} />
+  return <div className="sp-updates-run" aria-live="polite">
+    <div className="sp-updates-runhead">
+      {resultState === "ok" ? <CheckDraw big /> : task.currentStep !== "interrupted" && <ProgressRing percent={progress.percent} label={`Console update progress ${progress.percent}%`} state={resultState} />}
+      <div><h3 className={running ? "loading-dots" : ""}>{formatResultTitle(progress.title, running)}</h3><p className="muted">{formatResultMessage(progress.message)}</p></div>
     </div>
-    {task.currentStep !== "interrupted" && <div className="progress-row">
-      <div className="progress-track" aria-label={`Console update progress ${progress.percent}%`}>
-        <div className="progress-fill" style={{ width: `${progress.percent}%` }} />
-      </div>
-      <strong>{progress.percent}%</strong>
-    </div>}
-    <p>{formatResultMessage(progress.message)}</p>
     {refreshCountdown !== null && <div className="action-line"><button onClick={() => window.location.reload()}>Refresh Now</button></div>}
     {refreshCountdown === null && helperProgress?.state === "succeeded" && <div className="action-line stack-update-refresh-line"><button onClick={() => window.location.reload()}>Refresh Now</button><span className="muted">The update helper finished. Refresh manually if this page does not detect it shortly.</span></div>}
     {task.status === "succeeded" && !isDetachedStackUpdateTask(task) && <div className="action-line"><button onClick={() => window.location.reload()}>Refresh Console</button></div>}
@@ -948,17 +997,4 @@ function friendlyStackUpdateLine(line: string) {
   if (/^Task started$/i.test(line)) return "Preparing the console update.";
   if (/Could not|failed|denied|rate-limited/i.test(line)) return line;
   return "Working on the console update.";
-}
-
-async function waitForLongTask(task: Task) {
-  let current = task;
-  for (let i = 0; i < 3600 && !isTerminalTask(current.status); i += 1) {
-    await new Promise((resolvePromise) => window.setTimeout(resolvePromise, 1000));
-    current = (await setupApi.task(current.id)).task;
-  }
-  return current;
-}
-
-function isTerminalTask(status: string) {
-  return ["succeeded", "failed", "cancelled"].includes(status);
 }

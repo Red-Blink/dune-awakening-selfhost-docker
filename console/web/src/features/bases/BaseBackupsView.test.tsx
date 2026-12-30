@@ -50,10 +50,18 @@ const timeoutBody = (operation: "import" | "export") => ({
 });
 
 function chooseFile() {
+  // The page keeps the import in its own dialog; a player's view shows it in place.
+  const upload = screen.queryByRole("button", { name: "Upload File" });
+  if (upload) fireEvent.click(upload);
   const input = screen.getByLabelText("Base backup file") as HTMLInputElement;
   const file = new File(['{"format":"dune-base-backup"}'], "test-base.json", { type: "application/json" });
   fireEvent.change(input, { target: { files: [file] } });
   return file;
+}
+
+async function chooseAction(action: string) {
+  fireEvent.click(await screen.findByRole("button", { name: "Actions for Test Base" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: new RegExp(`^${action}`) }));
 }
 
 async function pickReceiver() {
@@ -81,10 +89,10 @@ describe("BaseBackupsView", () => {
   it("lists every backup with its owner, map and contents", async () => {
     render(<BaseBackupsView onError={vi.fn()} confirmAction={vi.fn()} />);
     expect(await screen.findByText("Test Base")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Base Backups" })).toBeInTheDocument();
-    expect(screen.getByText("Owner One")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Saved Copies of Bases" })).toBeInTheDocument();
+    expect(screen.getByText("Owner One, 24 pieces")).toBeInTheDocument();
     expect(screen.getByText("Deep Desert")).toBeInTheDocument();
-    expect(screen.getByText("24")).toBeInTheDocument();
+    expect(screen.getByText("13 items")).toBeInTheDocument();
     expect(baseBackupsApi.list).toHaveBeenCalledWith("");
   });
 
@@ -205,6 +213,15 @@ describe("BaseBackupsView", () => {
     expect(confirmAction.mock.calls[0][1]).toMatchObject({ warning: expect.stringMatching(/Owner One is online/) });
   });
 
+  it("in a player's view, edits in an expanded row directly under the backup", async () => {
+    vi.mocked(baseBackupsApi.list).mockResolvedValue({ supported: true, maps: ["DeepDesert"], rows: [backup, { ...backup, id: 4, name: "Second Base", rawName: "Second Base" }] });
+    render(<BaseBackupsView embedded playerId="6" playerName="Owner One" onError={vi.fn()} confirmAction={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Test Base" }));
+    const panelRow = screen.getByRole("group", { name: "Edit Test Base" }).closest("tr");
+    expect(panelRow).toHaveClass("expanded-row");
+    expect(screen.getByRole("button", { name: "Edit Test Base" }).closest("tr")?.nextElementSibling).toBe(panelRow);
+  });
+
   it("explains when the game database cannot support backups", async () => {
     vi.mocked(baseBackupsApi.list).mockResolvedValue({ supported: false, rows: [], missing: ["dune._character_transfer_data_table_save()"] });
     render(<BaseBackupsView onError={vi.fn()} confirmAction={vi.fn()} />);
@@ -215,7 +232,7 @@ describe("BaseBackupsView", () => {
   describe("editing owner and name", () => {
     async function openEditor() {
       render(<BaseBackupsView onError={vi.fn()} confirmAction={confirm} />);
-      fireEvent.click(await screen.findByRole("button", { name: "Edit Test Base" }));
+      await chooseAction("Rename or Move");
       return screen.getByRole("group", { name: "Edit Test Base" });
     }
     let confirm = vi.fn();
@@ -223,16 +240,13 @@ describe("BaseBackupsView", () => {
       confirm = vi.fn().mockResolvedValue(true);
     });
 
-    it("opens in an expanded row directly under the backup being edited", async () => {
+    it("opens in its own dialog and closes without a change", async () => {
       vi.mocked(baseBackupsApi.list).mockResolvedValue({
         supported: true, maps: ["DeepDesert"],
         rows: [backup, { ...backup, id: 4, name: "Second Base", rawName: "Second Base" }]
       });
       const panel = await openEditor();
-      const editedRow = screen.getByRole("button", { name: "Edit Test Base" }).closest("tr");
-      const panelRow = panel.closest("tr");
-      expect(panelRow).toHaveClass("expanded-row");
-      expect(editedRow?.nextElementSibling).toBe(panelRow);
+      expect(screen.getByRole("dialog", { name: "Edit Base Backup" })).toContainElement(panel);
       fireEvent.click(within(panel).getByRole("button", { name: "Cancel" }));
       expect(screen.queryByRole("group", { name: "Edit Test Base" })).not.toBeInTheDocument();
     });
@@ -332,7 +346,7 @@ describe("BaseBackupsView", () => {
       });
       const confirmAction = vi.fn().mockResolvedValue(true);
       render(<BaseBackupsView onError={vi.fn()} confirmAction={confirmAction} />);
-      fireEvent.click(await screen.findByRole("button", { name: "Delete Test Base" }));
+      await chooseAction("Delete Backup");
       await waitFor(() => expect(baseBackupsApi.remove).toHaveBeenCalledWith(3));
       const [message, options] = confirmAction.mock.calls[0];
       expect(message).toMatch(/permanently deletes the base and everything stored in it/);
@@ -349,7 +363,7 @@ describe("BaseBackupsView", () => {
 
     it("does nothing when the confirmation is declined", async () => {
       render(<BaseBackupsView onError={vi.fn()} confirmAction={vi.fn().mockResolvedValue(false)} />);
-      fireEvent.click(await screen.findByRole("button", { name: "Delete Test Base" }));
+      await chooseAction("Delete Backup");
       await waitFor(() => expect(baseBackupsApi.list).toHaveBeenCalledTimes(1));
       expect(baseBackupsApi.remove).not.toHaveBeenCalled();
     });
@@ -357,7 +371,7 @@ describe("BaseBackupsView", () => {
     it("says the owner must log out when they are online", async () => {
       vi.mocked(baseBackupsApi.remove).mockRejectedValue(new ApiError("Owner One is online. They must log out before this backup can be deleted.", 409, { code: "owner_online" }));
       render(<BaseBackupsView onError={vi.fn()} confirmAction={vi.fn().mockResolvedValue(true)} />);
-      fireEvent.click(await screen.findByRole("button", { name: "Delete Test Base" }));
+      await chooseAction("Delete Backup");
       expect(await screen.findByText("Owner Is Online")).toBeInTheDocument();
       expect(screen.getByText(/must log out before this backup can be deleted/)).toBeInTheDocument();
     });

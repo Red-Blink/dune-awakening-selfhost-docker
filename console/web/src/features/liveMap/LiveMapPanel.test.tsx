@@ -105,6 +105,8 @@ beforeEach(() => {
   });
 });
 
+const partitionButton = () => document.querySelector(".sp-live-top [aria-haspopup=menu]") as HTMLElement;
+
 function enableWrecks() {
   vi.mocked(liveMapApi.markers).mockResolvedValue({
     map, maps: { HaggaBasin: map }, defaultMap: "HaggaBasin",
@@ -124,7 +126,7 @@ it("plots live wrecks independently of scrap, with a position and a usable empty
   vi.mocked(liveMapApi.shipwrecks).mockResolvedValueOnce({ status: "ready", rows: [crash] })
     .mockResolvedValue({ status: "ready", rows: [] });
   const { container } = renderPanel();
-  const marker = await screen.findByRole("button", { name: "Active Shipwrecks: Crashed Ship" });
+  const marker = await screen.findByRole("button", { name: "Active Shipwrecks: Crashed Ship" }, { timeout: 5000 });
   expect(liveMapApi.shipwrecks).toHaveBeenCalledWith("1");
   expect(screen.getByText("Scrap & Wrecks")).toBeInTheDocument();
   expect(liveMapMarkerMatchesSearch(crash, "active shipwreck")).toBe(true);
@@ -136,7 +138,7 @@ it("plots live wrecks independently of scrap, with a position and a usable empty
   expect(marker).not.toBeInTheDocument();
   expect(screen.queryByRole("dialog")).toBeNull();
   fireEvent.click(layer);
-  await waitFor(() => expect(layer.closest("label")).toHaveTextContent("Active Shipwrecks0"));
+  await waitFor(() => expect(layer.closest("label")).toHaveTextContent("Active Shipwrecks0"), { timeout: 5000 });
   expect(screen.queryByRole("button", { name: /Crashed Ship/ })).toBeNull();
 });
 
@@ -147,7 +149,8 @@ it("discards a late wreck from another sietch and distinguishes an unsupported b
     .mockResolvedValue({ status: "unsupported", rows: [] });
   const { container } = renderPanel();
   await waitFor(() => expect(liveMapApi.shipwrecks).toHaveBeenCalledWith("1"));
-  fireEvent.change(partitionSelect(container), { target: { value: "2" } });
+  fireEvent.click(partitionButton());
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: /Sietch 2/ }));
   const note = await screen.findByText("Unsupported game build");
   finish({ status: "ready", rows: [crash] });
   await act(async () => { await Promise.resolve(); });
@@ -169,7 +172,7 @@ it("removes expired wrecks on auto-refresh and pauses reads with the rest of the
     expect(marker).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText("Live positions unavailable")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Auto-Refresh/ }));
+    fireEvent.click(screen.getByRole("switch", { name: "Auto Refresh" }));
     const count = vi.mocked(liveMapApi.shipwrecks).mock.calls.length;
     await act(async () => { await vi.advanceTimersByTimeAsync(41000); });
     expect(liveMapApi.shipwrecks).toHaveBeenCalledTimes(count);
@@ -192,7 +195,7 @@ it("shows Deep Desert wrecks for the selected partition, and no layer on the Pol
   const wreck = { ...crash, id: "wreck-8", map: "DeepDesert", partition_id: 8, x: -783080, y: 680046, z: 5700 };
   vi.mocked(liveMapApi.shipwrecks).mockImplementation(async id => ({ status: "ready", rows: id === "8" ? [wreck] : [] }));
   const { container } = renderPanel();
-  fireEvent.click(await screen.findByRole("button", { name: "The Deep Desert" }));
+  fireEvent.click(await screen.findByRole("tab", { name: /Deep Desert/ }));
   const pin = await screen.findByRole("button", { name: "Active Shipwrecks: Crashed Ship" });
   expect(liveMapApi.shipwrecks).toHaveBeenLastCalledWith("8");
   const canvas = container.querySelector<HTMLElement>(".live-map-canvas")!;
@@ -201,14 +204,15 @@ it("shows Deep Desert wrecks for the selected partition, and no layer on the Pol
   expect(Math.abs(parseFloat(pin.style.top) - parseFloat(canvas.style.height) * 0.8)).toBeLessThan(1);
   fireEvent.keyDown(pin, { key: "Enter" });
   expect(screen.getByText("-783080, 680046, 5700")).toBeInTheDocument();
-  fireEvent.change(partitionSelect(container), { target: { value: "36" } });
+  fireEvent.click(partitionButton());
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: /Partition 36/ }));
   await waitFor(() => expect(liveMapApi.shipwrecks).toHaveBeenLastCalledWith("36"));
   expect(screen.queryByRole("button", { name: /Crashed Ship/ })).toBeNull();
   expect(screen.queryByText("-783080, 680046, 5700")).toBeNull();
   const calls = vi.mocked(liveMapApi.shipwrecks).mock.calls.length;
-  fireEvent.click(screen.getByRole("button", { name: "Polar Sink" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Polar Sink" }));
   // Judge the Polar Sink only once it has loaded, not while the maps switch.
-  await waitFor(() => expect(partitionSelect(container)).toHaveValue("70"));
+  await waitFor(() => expect(partitionButton()).toHaveTextContent("Partition 70"));
   await screen.findByText("Ready");
   expect(screen.queryByRole("checkbox", { name: /Active Shipwrecks/ })).toBeNull();
   expect(liveMapApi.shipwrecks).toHaveBeenCalledTimes(calls);
@@ -263,9 +267,9 @@ it("filters map markers by player, marker, and owner names", async () => {
     onOpenVehicle={vi.fn()}
   />);
 
-  const search = await screen.findByRole("searchbox", { name: "Search Map" });
+  const search = await screen.findByRole("searchbox", { name: "Find on Map" });
   fireEvent.change(search, { target: { value: "Chani" } });
-  expect(screen.getByRole("button", { name: "Base: Desert Home" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Base: Desert Home" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Base: Second Base" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Vehicle: Sandbike" })).not.toBeInTheDocument();
 
@@ -273,7 +277,7 @@ it("filters map markers by player, marker, and owner names", async () => {
   expect(screen.getByRole("button", { name: "Vehicle: Sandbike" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Base: Desert Home" })).not.toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clear Search" }));
   expect(screen.getByRole("button", { name: "Player: Liet" })).toBeInTheDocument();
 });
 
@@ -692,21 +696,93 @@ function renderPanel() {
   />);
 }
 
-function partitionSelect(container: HTMLElement) {
-  return [...container.querySelectorAll("select")]
-    .find((select) => [...select.options].some((option) => /Partition|Sietch/i.test(option.textContent || "")))!;
-}
+it("fits the map to its heading and closes the layers only when switching to a narrow viewport", () => {
+  const narrow = new EventTarget();
+  vi.stubGlobal("matchMedia", (query: string) => query === "(max-width: 760px)" ? narrow : { matches: false });
+  try {
+    vi.mocked(liveMapApi.markers).mockImplementationOnce(() => new Promise(() => {}));
+    const { container, unmount } = renderPanel();
+    const card = container.querySelector<HTMLElement>(".sp-live")!;
+    const layers = screen.getByRole("button", { name: "Layers" });
+    expect(layers).toHaveAttribute("aria-expanded", "true");
+    act(() => { narrow.dispatchEvent(Object.assign(new Event("change"), { matches: true })); });
+    expect(layers).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(layers);
+    Object.defineProperty(card, "offsetTop", { value: 281 });
+    fireEvent.resize(window);
+    expect(card.style.getPropertyValue("--sp-live-offset")).toBe("281px");
+    expect(layers).toHaveAttribute("aria-expanded", "true");
+    unmount();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("keeps one loading status by the title on compact screens and skips empty selectors", () => {
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-height") }));
+  try {
+    vi.mocked(liveMapApi.markers).mockImplementationOnce(() => new Promise(() => {}));
+    const { container, unmount } = renderPanel();
+    expect(screen.getByText("Loading Map").closest(".sp-page-head")).not.toBeNull();
+    expect(container.querySelector(".sp-live-progress")).toBeNull();
+    expect(screen.queryByRole("tablist", { name: "Map" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "No Partition" })).toBeNull();
+    unmount();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("tracks the first request and map image without covering a later refresh", async () => {
+  const initial = { map: { ...map, image: "/images/maps/hagga.png" }, rows: [], partitions: [] };
+  let resolve!: () => void;
+  const pending = () => new Promise<typeof initial>((done) => { resolve = () => done(initial); });
+  vi.mocked(liveMapApi.markers).mockImplementationOnce(() => pending() as never);
+  const { container } = renderPanel();
+  expect(screen.getByText("Loading Map")).toBeVisible();
+  expect(container.querySelectorAll(".sp-loading-status[role=status]")).toHaveLength(1);
+  await act(async () => resolve());
+  expect(screen.getByText("Loading Map Image")).toBeVisible();
+  fireEvent.load(container.querySelector(".live-map-image")!);
+  expect(container.querySelector(".sp-live-progress")).toBeNull();
+  vi.mocked(liveMapApi.markers).mockImplementationOnce(() => pending() as never);
+  fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+  expect(screen.getByRole("button", { name: "Refreshing…" })).toBeDisabled();
+  expect(container.querySelector(".sp-live-progress")).toBeNull();
+  await act(async () => resolve());
+  expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled();
+});
+
+it("stops waiting after a failed request and lets Refresh retry a failed map image", async () => {
+  const initial = { map: { ...map, image: "/images/maps/hagga.png" }, rows: [], partitions: [] };
+  vi.mocked(liveMapApi.markers).mockRejectedValueOnce(new Error("offline")).mockResolvedValue(initial as never);
+  const { container } = renderPanel();
+  expect(await screen.findByText(/Map unavailable/)).toBeVisible();
+  expect(screen.queryByText("Loading Map")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+  await screen.findByText("Loading Map Image");
+  const original = container.querySelector(".live-map-image")!;
+  fireEvent.error(original);
+  expect(screen.getByText(/Map image unavailable/)).toBeVisible();
+  expect(screen.getByText(/Map image unavailable/).closest(".sp-live-progress, .sp-page-head")).not.toBeNull();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Refresh" })); });
+  const retried = container.querySelector(".live-map-image")!;
+  expect(retried).not.toBe(original);
+  fireEvent.load(retried);
+  expect(screen.queryByText(/Map image unavailable/)).toBeNull();
+  expect(container.querySelector(".sp-live-progress")).toBeNull();
+});
 
 it("offers no All Partitions choice -- a real partition is always selected", async () => {
-  const { container } = renderPanel();
+  renderPanel();
   await screen.findByRole("button", { name: "Base: Desert Home" });
 
-  const select = partitionSelect(container);
-  const labels = [...select.options].map((option) => option.textContent);
-  expect(labels.some((label) => /all partitions/i.test(label || ""))).toBe(false);
-  expect(select.value).toBe("1");
-  // and the value shown is a real option, not an unmatched blank
-  expect([...select.options].map((option) => option.value)).toContain(select.value);
+  // The button names the partition in view; its menu holds only real ones.
+  fireEvent.click(partitionButton());
+  const options = screen.getAllByRole("menuitemradio");
+  expect(options.some((option) => /all partitions/i.test(option.textContent || ""))).toBe(false);
+  expect(options.filter((option) => option.getAttribute("aria-checked") === "true")).toHaveLength(1);
+  expect(options.find((option) => option.getAttribute("aria-checked") === "true")).toHaveTextContent("Partition 1,");
 });
 
 it("falls back to an available partition when the map's default is not one of them", async () => {
@@ -725,14 +801,12 @@ it("falls back to an available partition when the map's default is not one of th
     partitions: [{ map: "HaggaBasin", partition_id: 7, name: "Sietch Tabr", marker_count: 1 }]
   } as never);
 
-  const { container } = renderPanel();
+  renderPanel();
   await screen.findByRole("button", { name: "Base: Desert Home" });
 
-  await waitFor(() => {
-    const select = partitionSelect(container);
-    expect(select.value).toBe("7");
-    expect([...select.options].map((option) => option.value)).toContain(select.value);
-  });
+  await waitFor(() => expect(document.querySelector(".sp-live-top [aria-haspopup=menu]")).toHaveTextContent("Sietch Tabr"));
+  fireEvent.click(partitionButton());
+  expect(screen.getByRole("menuitemradio")).toHaveAttribute("aria-checked", "true");
 });
 
 it("keeps supported ore filters visible before rediscovery and uses player-facing names", async () => {
@@ -812,8 +886,8 @@ it("hides a map that requires a partition until one exists, then shows its tab",
   const base = await vi.mocked(liveMapApi.markers)() as unknown as Record<string, unknown>;
   vi.mocked(liveMapApi.markers).mockResolvedValue({ ...base, maps: { HaggaBasin: map, PolarCap: polarSink } } as never);
   const first = renderPanel();
-  await screen.findByRole("button", { name: "Hagga Basin" });
-  expect(screen.queryByRole("button", { name: "Polar Sink" })).not.toBeInTheDocument();
+  await screen.findByRole("tab", { name: "Hagga Basin" });
+  expect(screen.queryByRole("tab", { name: "Polar Sink" })).not.toBeInTheDocument();
   first.unmount();
 
   vi.mocked(liveMapApi.markers).mockResolvedValue({
@@ -822,7 +896,7 @@ it("hides a map that requires a partition until one exists, then shows its tab",
     partitions: [...(base.partitions as unknown[]), { map: "PolarCap_1", partition_id: 70, name: "Polar Sink", marker_count: 0 }]
   } as never);
   renderPanel();
-  expect(await screen.findByRole("button", { name: "Polar Sink" })).toBeInTheDocument();
+  expect(await screen.findByRole("tab", { name: "Polar Sink" })).toBeInTheDocument();
 });
 
 it("draws the Polar Sink ice shelf over the map and lets the legend switch it off", async () => {
@@ -837,7 +911,7 @@ it("draws the Polar Sink ice shelf over the map and lets the legend switch it of
   const { container } = renderPanel();
 
   // Not on a map without the layer.
-  const tab = await screen.findByRole("button", { name: "Polar Sink" });
+  const tab = await screen.findByRole("tab", { name: "Polar Sink" });
   expect(screen.queryByRole("checkbox", { name: "Ice Shelf" })).toBeNull();
   expect(container.querySelector(".live-map-ice-shelf")).toBeNull();
 
@@ -864,7 +938,7 @@ it("outlines the Polar Sink regions and lets the legend switch them off", async 
     partitions: [...(base.partitions as unknown[]), { map: "PolarCap_1", partition_id: 70, name: "Polar Sink", marker_count: 0 }]
   }) as never);
   const { container } = renderPanel();
-  const tab = await screen.findByRole("button", { name: "Polar Sink" });
+  const tab = await screen.findByRole("tab", { name: "Polar Sink" });
   expect(screen.queryByRole("checkbox", { name: "Regions" })).toBeNull();
 
   fireEvent.click(tab);
@@ -950,6 +1024,7 @@ it("reports the layout once one is known", async () => {
   // for the readiness signal reflected by removal of the temporary flat image,
   // rather than merely observing the canvas element and racing onReady().
   await waitFor(() => expect(container.querySelector("img.live-map-image")).toBeNull());
+  expect(screen.queryByText("Preparing 3D Terrain")).toBeNull();
   expect(container.querySelector("canvas.live-map-terrain")).not.toBeNull();
   expect(screen.getByText("Layout 3")).toBeInTheDocument();
 });
@@ -1069,6 +1144,7 @@ it("keeps the flat image up until the terrain reports it can paint", async () =>
   const { container } = renderPanel();
   await screen.findByRole("button", { name: "Base: Sietch Tabr" });
 
+  expect(await screen.findByText("Preparing 3D Terrain")).toBeVisible();
   // Canvas mounted, but nothing on it yet -- the image is still carrying the map.
   expect(container.querySelector("canvas.live-map-terrain")).not.toBeNull();
   expect(container.querySelector("img.live-map-image")).not.toBeNull();
@@ -1114,7 +1190,9 @@ it("draws Hagga Basin's detail tiles only once its base image is magnified, and 
   await screen.findByRole("button", { name: "Base: Desert Home" });
   sizeFrame(first.container);
   const canvasWidth = (container: HTMLElement) => (container.querySelector(".live-map-canvas") as HTMLElement).style.width;
-  // The fit runs a frame after the map loads; at it, the base image is all there is.
+  // The first look covers the frame; Fit Map then shows the whole map. At both, the base image is all there is.
+  await waitFor(() => expect(canvasWidth(first.container)).toBe("800px"));
+  fireEvent.click(screen.getByRole("button", { name: "Fit Map" }));
   await waitFor(() => expect(canvasWidth(first.container)).toBe("600px"));
   expect(first.container.querySelector("img.live-map-image")).not.toBeNull();
   expect(first.container.querySelectorAll("img.live-map-tile")).toHaveLength(0);
@@ -1131,7 +1209,7 @@ it("draws Hagga Basin's detail tiles only once its base image is magnified, and 
   const second = renderPanel();
   await screen.findByRole("button", { name: "Base: Sietch Tabr" });
   sizeFrame(second.container);
-  await waitFor(() => expect(canvasWidth(second.container)).toBe("600px"));
+  await waitFor(() => expect(canvasWidth(second.container)).toBe("800px"));
   fireEvent.change(screen.getByRole("slider", { name: "Zoom" }), { target: { value: "100" } });
   await waitFor(() => expect(canvasWidth(second.container)).toBe("32768px"));
   expect(second.container.querySelectorAll("img.live-map-tile")).toHaveLength(0);
@@ -1386,12 +1464,31 @@ it("shows a marker the terrain is covering once it is searched for", async () =>
   expect(screen.queryByRole("button", { name: "Base: Low" })).toBeNull();
 
   // A search asks where it is: behind the rock is an answer.
-  const search = screen.getByPlaceholderText(/player, owner, base/i);
+  const search = screen.getByPlaceholderText("Find on Map");
   fireEvent.change(search, { target: { value: "Low" } });
   expect(screen.getByRole("button", { name: "Base: Low" })).toBeInTheDocument();
 
   fireEvent.change(search, { target: { value: "" } });
   expect(screen.queryByRole("button", { name: "Base: Low" })).toBeNull();
+});
+
+it("switches a whole layer from the panel and keeps the finer list below it", async () => {
+  renderPanel();
+  expect(await screen.findByRole("button", { name: "Base: Desert Home" })).toBeInTheDocument();
+  const bases = screen.getByRole("switch", { name: "Bases" });
+  expect(bases).toHaveAttribute("aria-checked", "true");
+  fireEvent.click(bases);
+  expect(screen.queryByRole("button", { name: "Base: Desert Home" })).not.toBeInTheDocument();
+  expect(screen.getByRole("checkbox", { name: /^Base/ })).not.toBeChecked();
+  fireEvent.click(bases);
+  expect(screen.getByRole("button", { name: "Base: Desert Home" })).toBeInTheDocument();
+});
+
+it("picks the place under a right-click", async () => {
+  const { container } = renderPanel();
+  await screen.findByRole("button", { name: "Base: Desert Home" });
+  fireEvent.contextMenu(container.querySelector(".live-map-frame") as HTMLElement, { clientX: 10, clientY: 10 });
+  expect(screen.getByRole("dialog", { name: "Picked location" })).toBeInTheDocument();
 });
 
 function presetMaps() {
@@ -1419,7 +1516,7 @@ it("saves several scopes at once, applies them on map switches, and discards can
   const base = () => Array.from(container.querySelectorAll("label.live-map-layer"))
     .find(el => el.querySelector(".live-map-layer-label")?.textContent === "Base")?.querySelector("input");
   try {
-    const dd = await screen.findByRole("button", { name: "The Deep Desert" });
+    const dd = await screen.findByRole("tab", { name: "The Deep Desert" });
     const dialog = open();
     fireEvent.click(dialog.getByRole("checkbox", { name: "Base" }));
     fireEvent.click(dialog.getByRole("button", { name: "Polar Sink" }));
@@ -1432,7 +1529,7 @@ it("saves several scopes at once, applies them on map switches, and discards can
     expect(base()).not.toBeChecked();
     fireEvent.click(dd);
     await waitFor(() => expect(base()).toBeChecked());
-    fireEvent.click(screen.getByRole("button", { name: "Hagga Basin" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Hagga Basin" }));
     await waitFor(() => expect(base()).not.toBeChecked());
     const again = open();
     fireEvent.click(again.getByText("Use Global Defaults"));
@@ -1451,14 +1548,14 @@ it("saves several scopes at once, applies them on map switches, and discards can
 it("ignores a late marker response after switching maps", async () => {
   const response = presetMaps();
   const { container } = renderPanel();
-  const dd = await screen.findByRole("button", { name: "The Deep Desert" });
+  const dd = await screen.findByRole("tab", { name: "The Deep Desert" });
   let finish!: (value: ReturnType<typeof response>) => void;
   vi.mocked(liveMapApi.markers).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
   fireEvent.click(dd);
-  fireEvent.click(screen.getByRole("button", { name: "Polar Sink" }));
-  const selection = () => container.querySelector<HTMLSelectElement>(".live-map-partition-field select")?.value;
-  await waitFor(() => expect(selection()).toBe("70"));
+  fireEvent.click(screen.getByRole("tab", { name: "Polar Sink" }));
+  const selection = () => partitionButton().textContent;
+  await waitFor(() => expect(selection()).toContain("Polar Sink"));
   await act(async () => finish(response("DeepDesert")));
-  expect(selection()).toBe("70");
+  expect(selection()).toContain("Polar Sink");
   expect(container.querySelector(".live-map-loading-overlay")).toBeNull();
 });

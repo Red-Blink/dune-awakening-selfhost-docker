@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { databaseApi } from "../../api/database";
+import { sqlWrites } from "./DataGrid";
 import { DatabasePanel } from "./DatabasePanel";
 
 vi.mock("../../api/database", () => ({
@@ -143,13 +144,25 @@ describe("SQL Console Run Query", () => {
     vi.mocked(databaseApi.query).mockRejectedValueOnce(new Error("syntax error near x")).mockResolvedValueOnce({ columns: [], rows: [], rowCount: 0 });
     const { run, editor } = await openConsole();
     fireEvent.change(editor, { target: { value: "update dune.t set x = 1" } });
-    fireEvent.click(run);
+    expect(run).not.toBeInTheDocument();
+    expect(screen.getByText("This changes data. A safety backup is created first.")).toBeVisible();
+    // A statement that changes data has to be confirmed, and the shortcut does not get around that.
+    fireEvent.keyDown(editor, { key: "Enter", metaKey: true });
+    fireEvent.click(screen.getByRole("button", { name: "Hold to Run" }));
+    expect(databaseApi.query).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Click Again to Confirm" }));
     await screen.findByText(/syntax error near x/);
     expect(editor.value).toBe("update dune.t set x = 1");
-    const again = screen.getByRole("button", { name: "Run Query" });
+    const again = await screen.findByRole("button", { name: "Hold to Run" });
     expect(again).toBeEnabled();
     fireEvent.click(again);
+    fireEvent.click(screen.getByRole("button", { name: "Click Again to Confirm" }));
     await waitFor(() => expect(databaseApi.query).toHaveBeenCalledTimes(2));
     expect(databaseApi.query).toHaveBeenLastCalledWith("update dune.t set x = 1");
   });
+});
+
+it("tells reading from writing statements", () => {
+  for (const sql of ["select 1", "  with a as (select 1) select * from a", "select 'drop table x'", "-- update\nselect 1", "explain select 1", ""]) expect(sqlWrites(sql)).toBe(false);
+  for (const sql of ["update dune.t set x = 1", "delete from t", "with a as (delete from t returning *) select * from a", "call dune.f()", "vacuum"]) expect(sqlWrites(sql)).toBe(true);
 });

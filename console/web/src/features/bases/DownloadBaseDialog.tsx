@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/display";
 import { useEffect, useRef, useState } from "react";
 import { Download, X } from "lucide-react";
 import { apiDownload } from "../../api/client";
@@ -7,10 +8,6 @@ import { saveDownload } from "./saveDownload";
 export type DownloadBaseTarget = { id: string; name: string; ownerName: string };
 
 type Format = "blueprint" | "backup";
-
-function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function fileStem(value: string) {
   return value.replace(/[^a-zA-Z0-9_-]/g, "_");

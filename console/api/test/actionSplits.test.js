@@ -18,7 +18,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { actionForRoute } from "../src/actions.js";
-import { allKnownActions, evaluate } from "../src/policy.js";
+import { allKnownActions, deprecatedActions, evaluate } from "../src/policy.js";
 import { keyAllows } from "../src/apiKeys.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -237,7 +237,13 @@ const GUILD_EXPECTED = [
   ["POST", `/api/guilds/${G}/members`, "guilds:membership"],
   ["DELETE", `/api/guilds/${G}/members/${P}`, "guilds:membership"],
   ["POST", `/api/guilds/${G}/members/${P}/promote`, "guilds:rank"],
-  ["POST", `/api/guilds/${G}/members/${P}/demote`, "guilds:rank"]
+  ["POST", `/api/guilds/${G}/members/${P}/demote`, "guilds:rank"],
+  ["POST", `/api/guilds/${G}/members/add`, "guilds:membership"],
+  ["POST", `/api/guilds/${G}/members/remove`, "guilds:membership"],
+  ["POST", `/api/guilds/${G}/members/rank`, "guilds:rank"],
+  ["POST", `/api/guilds/${G}/invites/${P}/accept`, "guilds:membership"],
+  ["DELETE", `/api/guilds/${G}/invites/${P}`, "guilds:membership"],
+  ["POST", `/api/guilds/${G}/edit`, "guilds:edit"]
 ];
 
 test("guilds: every mutation resolves to its own narrow action", () => {
@@ -287,7 +293,14 @@ test("guilds: server.js has no mutation missing from the table", () => {
     `${method} ${path.split(G).join("{id}").split(P).join("{id}")}`));
   const missing = [...found].filter((route) => !listed.has(route));
   assert.deepEqual(missing, [], `guild mutations in server.js with no entry: ${missing.join(", ")}`);
-  assert.equal(found.size, 5, "expected exactly 5 mutating guild routes");
+  assert.equal(found.size, 11, "expected exactly 11 mutating guild routes");
+});
+
+test("guilds: a guild's possessions need the grant of the page that lists them", () => {
+  for (const [view, action] of [["bases", "bases:read"], ["vehicles", "vehicles:read"], ["storage", "storage:read"], ["landsraad", "guilds:read"], ["changes", "guilds:read"]]) {
+    assert.equal(actionForRoute(`/api/guilds/${G}/${view}`, "GET"), action);
+  }
+  assert.equal(actionForRoute("/api/guilds/directory", "GET"), "guilds:read");
 });
 
 test("guilds: no action is a string prefix of another", () => {
@@ -313,6 +326,23 @@ test("guilds: the split did not widen any tier below admin", () => {
     assert.equal(evaluate({ tier: "owner" }, action), true, `owner ${action}`);
     assert.equal(evaluate({ tier: "admin" }, action), true, `admin ${action}`);
   }
+});
+
+test("legacy guild grants keep roster rights without acquiring identity edits", () => {
+  const session = { tier: "moderator" };
+  const policy = (...statements) => ({ moderator: { ...session, version: 1, statements } });
+  const grant = policy({ Effect: "Allow", Action: "guilds:mutate" });
+  for (const action of ["guilds:membership", "guilds:rank", "guilds:disband"]) {
+    assert.equal(evaluate(session, action, grant), true, action);
+  }
+  assert.equal(evaluate(session, "guilds:edit", grant), false);
+  assert.equal(deprecatedActions(grant)[0].successors.includes("guilds:edit"), false);
+  assert.equal(evaluate(session, "guilds:edit", policy({ Effect: "Allow", Action: "guilds:edit" })), true);
+
+  const restricted = policy({ Effect: "Allow", Action: "guilds:*" }, { Effect: "Deny", Action: "guilds:mutate" });
+  assert.equal(evaluate(session, "guilds:edit", restricted), false);
+  assert.equal(evaluate(session, "guilds:read", restricted), true);
+  assert.equal(deprecatedActions(restricted)[0].successors.includes("guilds:edit"), true);
 });
 
 test("guilds: roster management is grantable without disbanding", () => {

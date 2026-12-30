@@ -107,7 +107,7 @@ namespace" rule, so Create stays disabled until something is selected.
 | `players` | `players:read` | `configure-list`, `delete-item`, `edit-item`, `give-item`, `grant`, `kick-all`, `moderate`, `recover`, `repair`, `reset`, `teleport`, `unclassified` |
 | `bases` | `bases:read` | `add-item`, `bulk-delete-items`, `delete`, `delete-item`, `fill-item`, `give-item`, `delete-backup`, `edit-backup`, `export-backup`, `import-backup`, `mutate`, `write-config` — **the four base-backup actions require explicit grants; see below** |
 | `vehicles` | `vehicles:read` | `augment`, `bulk-delete-items`, `delete`, `delete-item`, `mutate`, `stored-delete`. Augment edits and stored-vehicle deletion require explicit grants. |
-| `guilds` | `guilds:read` | `disband`, `membership`, `rank`, `unclassified` |
+| `guilds` | `guilds:read` | `disband`, `edit`, `membership`, `rank`, `unclassified` |
 | `storage` | `storage:read` | `mutate` |
 | `blueprints` | `blueprints:read` | `delete`, `export`, `import`, `unclassified` |
 | `exchange` | `exchange:market`, `exchange:read` | `market-write`, `write-config` |

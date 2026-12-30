@@ -488,10 +488,18 @@ export type BasesListResponse = {
   reason?: string;
 };
 
-type BasesListParams = { q?: string; page?: number; pageSize?: number; sortColumn?: string; sortDirection?: "asc" | "desc"; access?: PlayerAccessFilter };
+// How full one base is. null is unknown or not there, never empty; hours is the
+// shortest queued reserve of its generators.
+export type BaseSupply = { baseId: number; name: string; ownerName: string; power: number | null; hours: number | null; water: number | null };
+export type BaseSupplies = { supported: boolean; reason?: string; bases: BaseSupply[] };
+// "low" needs a refill that is not queued yet, "manual" has no automatic refill.
+export type BaseNeed = "" | "low" | "manual";
+
+type BasesListParams = { need?: BaseNeed; q?: string; page?: number; pageSize?: number; sortColumn?: string; sortDirection?: "asc" | "desc"; access?: PlayerAccessFilter };
 
 function basesListQuery(params: BasesListParams) {
   const search = new URLSearchParams();
+  if (params.need) search.set("need", params.need);
   if (params.q) search.set("q", params.q);
   if (params.page) search.set("page", String(params.page));
   if (params.pageSize) search.set("pageSize", String(params.pageSize));
@@ -502,6 +510,7 @@ function basesListQuery(params: BasesListParams) {
 }
 
 export const basesApi = {
+  supplies: (fresh = false) => api<BaseSupplies>(`/api/bases/supplies${fresh ? "?fresh=1" : ""}`),
   list: (params: BasesListParams = {}) => api<BasesListResponse>(`/api/bases${basesListQuery(params)}`),
   forPlayer: (playerId: string, params: BasesListParams = {}) =>
     api<BasesListResponse>(`/api/players/${encodeURIComponent(playerId)}/bases${basesListQuery(params)}`),

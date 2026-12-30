@@ -158,10 +158,13 @@ describe("sidebar version badge", () => {
     expect(badge).toHaveTextContent(/^QA Preview$/);
     expect(badge).toHaveAttribute("title", `QA Preview · ${shortSha}`);
     fireEvent.click(badge);
-    const updates = within((await screen.findByRole("heading", { name: "Updates", level: 2 })).parentElement!);
+    const updates = within((await screen.findByRole("heading", { name: "Updates", level: 1 })).closest<HTMLElement>(".sp-page-head")!);
     expect(await screen.findByText("v1.4.44", { exact: true })).toBeVisible();
-    fireEvent.click(await updates.findByRole("button", { name: "Logout" }));
-    expect(await updates.findByRole("button", { name: "QA Tester Login" })).toBeVisible();
+    fireEvent.click(updates.getByRole("button", { name: "Maintenance" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Logout" }));
+    await waitFor(() => expect(qaAuthenticated).toBe(false));
+    fireEvent.click(updates.getByRole("button", { name: "Maintenance" }));
+    expect(await screen.findByRole("menuitem", { name: /^QA Tester Login/ })).toBeVisible();
     expect(badge).toHaveTextContent("QA Preview");
   });
 });

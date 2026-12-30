@@ -1,21 +1,13 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import type { ReactNode } from "react";
-import { MapPin, Shield, Coins, CircleDollarSign, Banknote, Droplet, X } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
-import { PlayerStatusCell } from "../../components/common/DisplayPrimitives";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Brain, Coins, Copy, Crosshair, Droplets, Gem, HeartPulse, IdCard, Landmark, type LucideIcon, Shield, Skull, Snowflake, Sparkles, Star, Sun, Swords, Timer, TrendingUp, Wallet, Wind, Zap } from "lucide-react";
+import { combatApi, type CombatStats } from "../../api/combat";
+import { Facts, Meter, toast } from "../../spatial";
+import { Box, PlayerTools, type PlayerTool } from "./PlayerBoxes";
 import { firstDefined } from "../../lib/display";
 import { playersApi } from "../../api/players";
 import type { DungeonRun } from "../../api/players";
 import { DataTable, useSortableRows } from "../../components/common/DataTable";
 import { dungeonDisplayName, formatDungeonDuration } from "./dungeonNames";
-
-const currencyIcon = (label: string): LucideIcon => {
-  if (label === "Solari Credit") return CircleDollarSign;
-  if (label === "Scrip" || label === "House Credit") return Banknote;
-  if (label === "Processed Ice") return Droplet;
-  return Coins;
-};
 
 type CurrencyRow = { currency_id: number | string; balance: number; label?: string };
 type FactionRow = { faction_id: number; faction_name?: string; reputation_amount: number; component_reputation_amount?: number | null; reputation_in_sync?: boolean; estimated_rank?: number; current_rank_limit?: number | null; rank_limited_by_progression?: boolean; progression_repair_available?: boolean; progression_repair_target?: number | null };
@@ -27,9 +19,18 @@ const PLAYER_STATS_REFRESH_MS = 30_000;
 const BEST_TIME_CHIP_LIMIT = 8;
 const DUNGEON_RUNS_PREVIEW_LIMIT = 5;
 
-function VitalMeter({ value, max, tone = "good" }: { value: number | null; max: number; tone?: "good" | "warn" }) {
-  const percent = value === null || max <= 0 ? 0 : Math.max(0, Math.min(100, (value / max) * 100));
-  return <div className={`summary-meter summary-meter-${tone}`} aria-hidden="true"><span style={{ width: `${percent}%` }} /></div>;
+const RANKS = 20;
+
+const WALLET_ICONS: Record<string, LucideIcon> = { "Solari Credit": Wallet, "Solari Coin": Coins, "Processed Ice": Gem, "House Credit": Landmark };
+
+/** Icon, value and its name as one unit. */
+function Figure({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: ReactNode }) {
+  return <div className="sp-ov-figure"><Icon size={18} aria-hidden="true" /><span>{label}</span><strong className="sp-num" data-no-translate>{value}</strong></div>;
+}
+
+function Vital({ label, icon: Icon, value, max, tone = "", note = "" }: { label: string; icon: LucideIcon; value: number | null; max: number; tone?: "" | "ok" | "bad" | "info"; note?: string }) {
+  const percent = value === null || max <= 0 ? 0 : Math.max(0, Math.min(100, value / max * 100));
+  return <div className={`sp-ov-vital ${tone}`}><Icon size={20} aria-hidden="true" /><span>{label} <small>{value === null ? "" : `${Math.round(value).toLocaleString()} / ${max.toLocaleString()}`}{note}</small></span><strong className="sp-num">{value === null ? "—" : `${Math.round(percent)} %`}</strong><Meter value={percent} tone={tone} label={label} /></div>;
 }
 
 export function PlayerSummary({
@@ -40,7 +41,7 @@ export function PlayerSummary({
   onRepairFactionReputation,
   factionRepairDisabled = false,
   factionRepairResult,
-  actions
+  tools = []
 }: {
   detail: Record<string, unknown> | null;
   fallback: Record<string, unknown>;
@@ -49,10 +50,11 @@ export function PlayerSummary({
   onRepairFactionReputation?: () => void | Promise<void>;
   factionRepairDisabled?: boolean;
   factionRepairResult?: FactionRepairResult | null;
-  actions?: ReactNode;
+  /** More sections below the design's own, such as the combat history. */
+  /** More tools beside the ones of the overview. */
+  tools?: PlayerTool[];
 }) {
   const player = ((detail?.player as Record<string, unknown> | undefined) || fallback) as Record<string, unknown>;
-  const status = firstDefined(player.online_status, fallback.online_status);
   const [currencyRows, setCurrencyRows] = useState<CurrencyRow[]>([]);
   const [factionRows, setFactionRows] = useState<FactionRow[] | null>(null);
   const [progression, setProgression] = useState<Progression | null>(null);
@@ -64,15 +66,8 @@ export function PlayerSummary({
   const [showAllBestTimes, setShowAllBestTimes] = useState(false);
   const [showAllDungeonRuns, setShowAllDungeonRuns] = useState(false);
   const [showIdentity, setShowIdentity] = useState(false);
-  const identityButton = useRef<HTMLButtonElement>(null);
-  const identityClose = useRef<HTMLButtonElement>(null);
-  const identityTitleId = useId();
-  useEffect(() => {
-    if (!showIdentity) return;
-    const trigger = identityButton.current;
-    identityClose.current?.focus();
-    return () => trigger?.focus();
-  }, [showIdentity]);
+  const [showDungeons, setShowDungeons] = useState(false);
+  const [combat, setCombat] = useState<CombatStats | null | undefined>(undefined);
   useEffect(() => {
     setShowAllBestTimes(false);
     setShowAllDungeonRuns(false);
@@ -160,7 +155,6 @@ export function PlayerSummary({
     const resolved = text(value);
     return resolved === "0" ? "" : resolved;
   };
-  const characterName = text(firstDefined(player.character_name, player.name, fallback.character_name)) || "—";
   const funcomId = text(firstDefined(player.funcom_id, fallback.funcom_id));
   const map = text(firstDefined(player.map, player.world, fallback.map)) || "—";
   const guild = text(player.guild).trim();
@@ -172,6 +166,17 @@ export function PlayerSummary({
   const playerStateId = idText(player.player_state_id);
   const platformId = text(player.platform_id);
   const platformName = text(player.platform_name);
+
+  // Kills and deaths come from the recorded history. Without a record the numbers stay open instead of reading zero.
+  useEffect(() => {
+    setCombat(undefined);
+    if (!Number(controllerId)) return undefined;
+    let current = true;
+    const read = () => combatApi.history(controllerId, { leaderboardLimit: 10, killsLimit: 10 }).then((history) => { if (current) setCombat(history.supported ? history.leaderboard.find((row) => row.controllerId === controllerId) ?? null : undefined); }).catch(() => undefined);
+    void read();
+    const timer = window.setInterval(() => { if (!document.hidden) void read(); }, PLAYER_STATS_REFRESH_MS);
+    return () => { current = false; window.clearInterval(timer); };
+  }, [controllerId]);
 
   const platformLabel = platformName ? `${platformName} ID` : "Platform ID";
   const platformValue = platformId || "—";
@@ -197,7 +202,6 @@ export function PlayerSummary({
   currencyRows
     .filter((row) => row.label !== "Solari Credit")
     .forEach((row) => currencyItems.push({ label: row.label || `Currency ${row.currency_id}`, value: Number(row.balance).toLocaleString() }));
-  const currencyTiles = currencyItems.map((item) => ({ ...item, Icon: currencyIcon(item.label) }));
 
   const dungeonRows = (dungeonRuns?.runs || []).map((run) => ({
     completionId: run.completionId,
@@ -230,113 +234,46 @@ export function PlayerSummary({
   const hasHiddenChips = bestByDungeon.some((group) => group.entries.length > BEST_TIME_CHIP_LIMIT);
   const hardest = bestDungeonTimes.reduce<DungeonRow | null>((top, row) => (!top || row.difficulty > top.difficulty || (row.difficulty === top.difficulty && row.duration < top.duration) ? row : top), null);
   const fastestClear = bestDungeonTimes.reduce<DungeonRow | null>((top, row) => (!top || row.duration < top.duration ? row : top), null);
-  const showStats = Boolean(progression) || intel !== null || Boolean(dungeonRuns);
   const showCurrency = currencyRows.length > 0 || solarisCoinTotal !== null || processedIceTotal !== null;
   const hasDungeonCard = Boolean(dungeonRuns && dungeonRuns.totalRuns > 0);
 
-  const vitalsCard = vitals && <div className="summary-block summary-card">
-    <div className="summary-block-label">Vitals</div>
-    <div className="summary-vital">
-      <div className="summary-vital-row"><span>Health</span><strong>{vitals.currentHealth !== null ? `${Math.round(vitals.currentHealth).toLocaleString()} / ${vitals.maxHealth.toLocaleString()}${vitals.maxHealthEstimated ? " (Estimated Max)" : ""}` : "—"}</strong></div>
-      <VitalMeter value={vitals.currentHealth} max={vitals.maxHealth} />
-    </div>
-    <div className="summary-vital">
-      <div className="summary-vital-row"><span>Hydration</span><strong>{vitals.hydration !== null ? `${Math.round(vitals.hydration).toLocaleString()} / ${vitals.maxHydration.toLocaleString()}` : "—"}</strong></div>
-      <VitalMeter value={vitals.hydration} max={vitals.maxHydration} />
-    </div>
-    <div className="summary-vital">
-      <div className="summary-vital-row"><span>Spice Addiction</span><strong>{vitals.spiceAddictionLevel !== null ? `${Math.round(vitals.spiceAddictionLevel).toLocaleString()} / ${vitals.maxSpiceAddictionLevel.toLocaleString()}` : "—"}</strong></div>
-      <VitalMeter value={vitals.spiceAddictionLevel} max={vitals.maxSpiceAddictionLevel} tone="warn" />
-    </div>
-    {(vitals.heatExhaustion !== null || vitals.sunstroke !== null) && <div className="summary-vital">
-      <div className="summary-vital-row"><span>Sunstroke</span><strong>{`${vitals.heatExhaustion !== null ? `${Math.round(vitals.heatExhaustion).toLocaleString()} / ${vitals.maxHeatExhaustion.toLocaleString()}` : "—"}${vitals.sunstroke ? " (Active)" : ""}`}</strong></div>
-      <VitalMeter value={vitals.heatExhaustion} max={vitals.maxHeatExhaustion} tone="warn" />
-    </div>}
-    {vitals.coldLevel !== null && <div className="summary-vital">
-      <div className="summary-vital-row"><span>Frostbite</span><strong>{`${Math.round(vitals.coldLevel).toLocaleString()} / ${vitals.maxColdLevel.toLocaleString()}${vitals.maxColdLevelEstimated ? " (Estimated Max)" : ""}${vitals.frostbiteStageName && vitals.frostbiteStage ? ` (${vitals.frostbiteStageName})` : ""}`}</strong></div>
-      <VitalMeter value={vitals.coldLevel} max={vitals.maxColdLevel} tone="warn" />
-    </div>}
-  </div>;
+  const kd = combat ? combat.kd : null;
+  const copy = async (value: string, name: string) => { try { await navigator.clipboard.writeText(value); toast(`${name} Copied`, { text: value, tone: "info" }); } catch { toast(name, { text: value, tone: "info" }); } };
+  const id = (row: { label: string; value: string }): [string, ReactNode] => [row.label, <span key={row.label} className="sp-mono" data-no-translate>{row.label === "FLS ID" && row.value !== "—" ? <button type="button" className="sp-pl-copy" aria-label="Copy FLS ID" onClick={() => void copy(row.value, "FLS ID")}>{row.value}<Copy size={14} aria-hidden="true" /></button> : row.value}</span>];
 
-  const currencyCard = showCurrency && <div className="summary-block summary-card">
-    <div className="summary-block-label">Currency</div>
-    <div className="summary-currency">
-      {currencyTiles.map(({ label, value, Icon }) => <div className="summary-currency-tile" key={label}>
-        <Icon size={16} className="summary-currency-icon" aria-hidden="true" />
-        <span>{label}</span>
-        <strong>{value}</strong>
-      </div>)}
+  return <div className="sp-stack sp-pl-overview">
+    <div className="sp-ov">
+      <Box title="Vitals" icon={HeartPulse} className="wide">{vitals ? <div className="sp-ov-vitals">
+        <Vital label="Health" icon={HeartPulse} value={vitals.currentHealth} max={vitals.maxHealth} tone="ok" note={vitals.currentHealth !== null && vitals.maxHealthEstimated ? " (Estimated Max)" : ""} />
+        <Vital label="Hydration" icon={Droplets} value={vitals.hydration} max={vitals.maxHydration} tone="info" />
+        <Vital label="Spice Addiction" icon={Wind} value={vitals.spiceAddictionLevel} max={vitals.maxSpiceAddictionLevel} />
+        {(vitals.heatExhaustion !== null || vitals.sunstroke !== null) && <Vital label="Sunstroke" icon={Sun} value={vitals.heatExhaustion} max={vitals.maxHeatExhaustion} tone={vitals.sunstroke || (vitals.heatExhaustion ?? 0) > vitals.maxHeatExhaustion * .3 ? "bad" : ""} note={vitals.sunstroke ? " (Active)" : ""} />}
+        {vitals.coldLevel !== null && <Vital label="Frostbite" icon={Snowflake} value={vitals.coldLevel} max={vitals.maxColdLevel} note={`${vitals.maxColdLevelEstimated ? " (Estimated Max)" : ""}${vitals.frostbiteStageName && vitals.frostbiteStage ? ` (${vitals.frostbiteStageName})` : ""}`} />}
+      </div> : <p className="muted">No saved vitals.</p>}</Box>
+      <Box title="Wallet" icon={Wallet}>{showCurrency ? <div className="sp-ov-figures">{currencyItems.map(({ label, value }) => <Figure key={label} icon={WALLET_ICONS[label] || Coins} label={label} value={value} />)}</div> : <p className="muted">No balance is stored.</p>}</Box>
+      <Box title="Growth" icon={TrendingUp}>{progression || intel !== null ? <div className="sp-ov-figures">
+        {progression && <><Figure icon={Star} label="Level" value={String(progression.level ?? 0)} />
+          <Figure icon={Sparkles} label="XP" value={(progression.xp ?? 0).toLocaleString()} />
+          <Figure icon={Zap} label="Free Skill Points" value={`${progression.unspentSkillPoints ?? 0} / ${progression.totalSkillPoints ?? 0}`} /></>}
+        {intel !== null && <Figure icon={Brain} label="Intel" value={intel.toLocaleString()} />}
+      </div> : <p className="muted">No progress is stored.</p>}</Box>
+      <Box title="Allegiance" icon={Shield} side={<><span className="sp-badge">{faction}</span>{showGuild && <span className="sp-badge sp-pl-guild"><Shield size={13} aria-hidden="true" /><span data-no-translate>{guild}</span></span>}</>}>
+        {factionRows === null ? <p className="muted">Faction standings are not available.</p> : factionRows.length ? <div className="sp-ov-standings">{factionRows.map((row) => {
+          const name = row.faction_name || `Faction ${row.faction_id}`;
+          return <div key={row.faction_id} role="group" aria-label={`${name} reputation`}>
+            <div className="sp-flex"><span>{name}</span>{row.estimated_rank !== undefined && <strong className="sp-num">{`Rank ${row.estimated_rank}`}</strong>}</div>
+            <Meter value={(row.estimated_rank ?? 0) / RANKS * 100} label={`${name} rank`} />
+            <small><span>{Number(row.reputation_amount).toLocaleString()}</span> reputation{row.rank_limited_by_progression && row.current_rank_limit != null && `, the story limits the rank to ${row.current_rank_limit}`}</small>
+            {(row.reputation_in_sync === false || row.progression_repair_available) && onRepairFactionReputation && <button type="button" className="sp-btn sm" disabled={factionRepairDisabled || factionRepairResult?.pending}
+              title={factionRepairDisabled ? "The player must be fully offline before their faction state can be repaired." : "Restore earned faction progression and synchronize reputation."} onClick={() => void onRepairFactionReputation()}>{factionRepairResult?.pending ? "Repairing..." : factionRepairDisabled ? "Player Must Be Offline" : "Repair Faction"}</button>}</div>;
+        })}</div> : <p className="muted">No standing with a House yet.</p>}
+        {factionRepairResult && <p className={`sp-note ${factionRepairResult.tone === "danger" ? "bad" : factionRepairResult.tone === "success" ? "ok" : ""}`} role="status" aria-live="polite">{factionRepairResult.text}</p>}
+      </Box>
+      <Box title="Combat" icon={Swords}><div className="sp-ov-figures"><Figure icon={Crosshair} label="Kills" value={combat ? combat.kills : "–"} /><Figure icon={Skull} label="Deaths" value={combat ? combat.deaths : "–"} /><Figure icon={Swords} label="K/D" value={kd == null ? "–" : kd.toFixed(2)} /></div>{combat === null && <p className="muted sp-small">No fight has been recorded for this character.</p>}</Box>
     </div>
-  </div>;
-
-  return <section className="action-section player-summary">
-    <div className="summary-hero">
-      <div className="summary-hero-text">
-        <div className="summary-hero-main">
-          <span className="summary-hero-name">{characterName}</span>
-          <PlayerStatusCell value={status} />
-        </div>
-        <div className="summary-hero-sub">
-          <span className="summary-hero-meta summary-hero-map"><MapPin size={14} className="summary-hero-icon" aria-label="Map" /><span>{map}</span></span>
-          {showGuild && <span className="summary-hero-meta summary-hero-guild"><Shield size={14} className="summary-hero-icon" aria-label="Guild" /><span data-no-translate>{guild}</span></span>}
-        </div>
-      </div>
-      <div className="summary-hero-actions">
-        <button type="button" ref={identityButton} aria-haspopup="dialog" onClick={() => setShowIdentity(true)}>Identity</button>
-        {actions}
-      </div>
-    </div>
-
-    {showStats && <div className="summary-stats">
-      {progression && <>
-        <div className="summary-stat summary-stat-level">
-          <span>Level</span>
-          <strong data-no-translate>{String(progression.level ?? 0)}</strong>
-          <small><span data-no-translate>{(progression.xp ?? 0).toLocaleString()}</span> <span>XP</span></small>
-        </div>
-        <div className="summary-stat"><span>Skill Points</span><strong>{`${progression.unspentSkillPoints ?? 0} / ${progression.totalSkillPoints ?? 0}`}</strong></div>
-      </>}
-      {intel !== null && <div className="summary-stat"><span>Available Intel</span><strong>{intel.toLocaleString()}</strong></div>}
-      {dungeonRuns && <div className="summary-stat"><span>Dungeon Runs</span><strong>{dungeonRuns.totalRuns.toLocaleString()}</strong></div>}
-    </div>}
-
-    <div className="summary-overview">
-      {vitalsCard}
-      {currencyCard}
-      <div className="summary-block summary-card">
-        <div className="summary-block-label">Faction</div>
-        <table className="summary-kv"><tbody>
-          <tr><td>Alignment</td><td>{faction}</td></tr>
-        </tbody></table>
-        {factionRows !== null && <>
-          <div className="summary-block-label summary-sublabel">Faction Standings</div>
-          <table className="summary-kv summary-faction-standings"><tbody>
-            {factionRows.map((row) => <tr key={row.faction_id} aria-label={`${row.faction_name || `Faction ${row.faction_id}`} reputation`}>
-              <td>{row.faction_name || `Faction ${row.faction_id}`}</td>
-              <td><span className="summary-faction-metrics">
-                <span><strong>{Number(row.reputation_amount).toLocaleString()}</strong> Rep</span>
-                {row.estimated_rank !== undefined && <span><strong>{row.estimated_rank}</strong> Est. Rank</span>}
-                {row.rank_limited_by_progression && row.current_rank_limit !== null && row.current_rank_limit !== undefined
-                  && <span><strong>{row.current_rank_limit}</strong> Story Limit</span>}
-                {(row.reputation_in_sync === false || row.progression_repair_available) && onRepairFactionReputation && <span className="summary-faction-repair-action">
-                  <button
-                    type="button"
-                    className="summary-faction-repair-button"
-                    disabled={factionRepairDisabled || factionRepairResult?.pending}
-                    title={factionRepairDisabled ? "The player must be fully offline before their faction state can be repaired." : "Restore earned faction progression and synchronize reputation."}
-                    onClick={() => void onRepairFactionReputation()}
-                  >{factionRepairResult?.pending ? "Repairing…" : factionRepairDisabled ? "Player Must Be Offline" : "Repair Faction"}</button>
-                </span>}
-              </span></td>
-            </tr>)}
-          </tbody></table>
-          {factionRepairResult && <div className={`summary-faction-repair-result ${factionRepairResult.tone}${factionRepairResult.pending ? " pending" : ""}`} role="status" aria-live="polite">{factionRepairResult.text}</div>}
-        </>}
-      </div>
-    </div>
-
-    {dungeonRuns && hasDungeonCard && <div className="summary-block summary-card summary-dungeons">
-      <div className="summary-block-label">Dungeon Runs</div>
+    <PlayerTools tools={[
+      { id: "Identity", title: "Identity", icon: IdCard, open: showIdentity, toggle: () => setShowIdentity(!showIdentity), content: () => <Facts items={[...identityRows.map(id), ...databaseIdRows.map(id), ["Map", map]]} /> },
+      dungeonRuns && hasDungeonCard && { id: "Dungeon Runs", title: "Dungeon Runs", icon: Timer, count: dungeonRuns.totalRuns.toLocaleString(), open: showDungeons, toggle: () => setShowDungeons(!showDungeons), content: () => <div className="summary-dungeons">
         <div className="summary-mini-stats">
           <div className="summary-mini-stat"><span>Dungeons</span><strong data-no-translate>{bestByDungeon.length.toLocaleString()}</strong></div>
           {hardest && <div className="summary-mini-stat"><span>Highest Difficulty</span><strong data-no-translate>{hardest.difficulty}</strong><small data-no-translate>{hardest.dungeon}</small></div>}
@@ -395,38 +332,8 @@ export function PlayerSummary({
           className="summary-dungeons-show-all"
           onClick={() => setShowAllDungeonRuns(!showAllDungeonRuns)}
         >{showAllDungeonRuns ? "Show Fewer Items" : `Show All ${dungeonRows.length.toLocaleString()} Items`}</button>}
-    </div>}
-    {showIdentity && createPortal(
-      <div className="modal-overlay" onMouseDown={(event) => {
-        if (event.target === event.currentTarget) setShowIdentity(false);
-      }}>
-        <section className="confirm-modal summary-identity-dialog" role="dialog" aria-modal="true" aria-labelledby={identityTitleId}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.stopPropagation();
-              setShowIdentity(false);
-            }
-            if (event.key === "Tab") event.preventDefault();
-          }}>
-          <div className="confirm-modal-title">
-            <h3 id={identityTitleId}>Identity</h3>
-            <button type="button" ref={identityClose} className="icon-action" aria-label="Close dialog" onClick={() => setShowIdentity(false)}><X size={18} /></button>
-          </div>
-          <div className="summary-block">
-            <div className="summary-block-label">Platform Identity</div>
-            <table className="summary-kv"><tbody>
-              {identityRows.map((row) => <tr key={row.label}><td>{row.label}</td><td className="summary-mono" data-no-translate>{row.value}</td></tr>)}
-            </tbody></table>
-          </div>
-          <div className="summary-block">
-            <div className="summary-block-label">Database Identity</div>
-            <table className="summary-kv"><tbody>
-              {databaseIdRows.map((row) => <tr key={row.label}><td>{row.label}</td><td className="summary-mono" data-no-translate>{row.value}</td></tr>)}
-            </tbody></table>
-          </div>
-        </section>
-      </div>,
-      document.body
-    )}
-  </section>;
+      </div> },
+      ...tools
+    ]} />
+  </div>;
 }

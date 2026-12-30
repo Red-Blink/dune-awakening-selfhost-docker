@@ -72,9 +72,11 @@ function renderOverlay(canWrite = true) {
   return props;
 }
 
-async function selectTab(name: "Buyback" | "Reseed" | "Activity") {
+async function selectTab(name: "Schedule" | "Pricing" | "Buyback" | "Content") {
   fireEvent.click(await screen.findByRole("tab", { name: new RegExp(`^${name}`) }));
 }
+
+const toggleOf = (name: string) => screen.getByRole("switch", { name });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -92,35 +94,36 @@ beforeEach(() => {
 describe("MarketBotOverlay", () => {
   it("allows read-only plan and activity access without offering writes", async () => {
     renderOverlay(false);
+    await selectTab("Pricing");
     await screen.findByText(/2,910 rows · v0\.14\.0/);
+    expect(screen.queryByRole("button", { name: "Save Changes" })).not.toBeInTheDocument();
+    expect(screen.getByText("You have read-only access to these settings.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Download CSV" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Probe Eligibility" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Save Buyback Schedule" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Run Sweep Now" })).toBeDisabled();
-    expect(screen.getByLabelText("Enable Safety Backups")).toBeDisabled();
     expect(screen.getByLabelText("Upload CSV")).toBeDisabled();
-    await selectTab("Reseed");
-    expect(screen.getByRole("button", { name: "Save Reseed Schedule" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Run Reseed Now" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Remove NPC Listings" })).toBeDisabled();
-    await selectTab("Activity");
+    await selectTab("Schedule");
+    for (const name of ["Run Sweep Now", "Run Reseed Now", "Remove NPC Listings"]) expect(screen.getByRole("button", { name })).toBeDisabled();
+    expect(toggleOf("Reseed on a Schedule")).toBeDisabled();
+    expect(toggleOf("Buyback on a Schedule")).toBeDisabled();
+    await selectTab("Buyback");
+    expect(screen.getByRole("button", { name: "Probe Eligibility" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Clear Log" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Refresh Log (Dry-Run)" })).toBeDisabled();
+    await selectTab("Content");
+    expect(toggleOf("Safety Backups")).toBeDisabled();
   });
 
   it("loads status and exchanges with organized settings tabs", async () => {
     renderOverlay();
 
+    await selectTab("Pricing");
     expect(await screen.findByText(/2,910 rows · v0\.14\.0/)).toBeInTheDocument();
     expect(screen.getByLabelText("Seed Plan")).toBeInTheDocument();
     expect(screen.getByLabelText("Seed Plan Name")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Set as Active Plan" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Set as Active Plan" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Download CSV" })).toBeInTheDocument();
     expect(screen.getByLabelText("Upload CSV")).toBeInTheDocument();
-    expect(screen.getByText("Buyback Sweeps")).toBeInTheDocument();
-    expect(screen.queryByText("Market Reseed")).not.toBeInTheDocument();
-    await selectTab("Reseed");
-    expect(screen.getByText("Market Reseed")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Buyback Percent")).not.toBeInTheDocument();
+    await selectTab("Schedule");
     // BIGINT-sized ids stay intact as strings in the selector.
     expect(screen.getByRole("option", { name: "Exchange 42 — 2 Access Points — 30 Bot / 10 Player Orders" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Global (ID 9007199254740993) — 1 Access Point — 0 Bot / 5 Player Orders" })).toBeInTheDocument();
@@ -135,13 +138,16 @@ describe("MarketBotOverlay", () => {
     }));
     renderOverlay();
 
+    await selectTab("Buyback");
     const percent = await screen.findByLabelText("Buyback Percent");
     expect(percent).toHaveValue(65);
     expect(percent).toHaveAttribute("max", "500");
     fireEvent.change(percent, { target: { value: "250" } });
     fireEvent.change(screen.getByLabelText("Buyback Price Basis"), { target: { value: "lowest" } });
-    fireEvent.click(screen.getByLabelText("Run Buyback on a Schedule"));
-    fireEvent.click(screen.getByRole("button", { name: "Save Buyback Schedule" }));
+    await selectTab("Schedule");
+    fireEvent.click(toggleOf("Buyback on a Schedule"));
+    expect(screen.getByText("Unsaved Changes")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 
     await waitFor(() => expect(marketBotApi.saveBuybackSchedule).toHaveBeenCalledWith({
       enabled: true,
@@ -156,6 +162,9 @@ describe("MarketBotOverlay", () => {
       exchangeId: "42"
     }));
     expect(await screen.findByText(/Buyback schedule saved: every 30 min on exchange 42/)).toBeInTheDocument();
+    // The other schedule was not touched, so it is not written.
+    expect(marketBotApi.saveSeedSchedule).not.toHaveBeenCalled();
+    expect(screen.queryByText("Unsaved Changes")).not.toBeInTheDocument();
   });
 
   it("probes eligibility read-only and reports the count", async () => {
@@ -168,6 +177,7 @@ describe("MarketBotOverlay", () => {
     });
     renderOverlay();
 
+    await selectTab("Buyback");
     const armorMultiplier = await screen.findByLabelText("Buyback Ranked Armor Multiplier");
     expect(armorMultiplier).toHaveValue(1);
     fireEvent.change(armorMultiplier, { target: { value: "2" } });
@@ -214,9 +224,9 @@ describe("MarketBotOverlay", () => {
     vi.mocked(marketBotApi.saveSettings).mockResolvedValue({ safetyBackups: false });
     const props = renderOverlay();
 
-    const toggle = await screen.findByLabelText("Enable Safety Backups");
+    await selectTab("Content");
+    const toggle = toggleOf("Safety Backups");
     expect(toggle).toBeChecked();
-    fireEvent.click(screen.getByRole("button", { name: "About Safety Backups" }));
     expect(screen.getByText(/Instant Buyback takes one full database backup only when you enable it/)).toHaveTextContent("Schedule regular database backups.");
     expect(screen.queryByText(/without a restore point/)).not.toBeInTheDocument();
 
@@ -229,18 +239,19 @@ describe("MarketBotOverlay", () => {
     ));
     await waitFor(() => expect(marketBotApi.saveSettings).toHaveBeenCalledWith({ safetyBackups: false, confirmation: "DISABLE MARKET BOT BACKUPS" }));
     expect(await screen.findByText(/without a restore point/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Enable Safety Backups")).not.toBeChecked();
+    expect(toggleOf("Safety Backups")).not.toBeChecked();
   });
 
   it("keeps safety backups on when the disable confirmation is declined", async () => {
     const props = renderOverlay();
     props.confirmAction.mockResolvedValue(false);
 
-    fireEvent.click(await screen.findByLabelText("Enable Safety Backups"));
+    await selectTab("Content");
+    fireEvent.click(toggleOf("Safety Backups"));
 
     await waitFor(() => expect(props.confirmAction).toHaveBeenCalled());
     expect(marketBotApi.saveSettings).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("Enable Safety Backups")).toBeChecked();
+    expect(toggleOf("Safety Backups")).toBeChecked();
   });
 
   it("re-enables safety backups without a confirmation and flags skipped backups in run results", async () => {
@@ -254,7 +265,8 @@ describe("MarketBotOverlay", () => {
     expect(await screen.findByText(/bought 1 listing\(s\), 10 units for 500 Solari\. No safety backup was taken\./)).toBeInTheDocument();
 
     props.confirmAction.mockClear();
-    fireEvent.click(screen.getByLabelText("Enable Safety Backups"));
+    await selectTab("Content");
+    fireEvent.click(toggleOf("Safety Backups"));
     await waitFor(() => expect(marketBotApi.saveSettings).toHaveBeenCalledWith({ safetyBackups: true }));
     expect(props.confirmAction).not.toHaveBeenCalled();
   });
@@ -265,7 +277,7 @@ describe("MarketBotOverlay", () => {
     vi.mocked(marketBotApi.saveSettings).mockResolvedValue({ safetyBackups: true, contentPacks: ["1.6.0"] });
     const props = renderOverlay();
 
-    const toggle = await screen.findByLabelText("Include Polar Cap (1.6.0) Items");
+    const toggle = (await selectTab("Content"), toggleOf("Polar Cap (1.6.0) Items"));
     expect(toggle).not.toBeChecked();
     props.confirmAction.mockResolvedValueOnce(false);
     fireEvent.click(toggle);
@@ -278,10 +290,10 @@ describe("MarketBotOverlay", () => {
     vi.mocked(marketBotApi.status).mockResolvedValue(statusFixture({ contentPacks: [{ ...pack, enabled: true }] }));
     fireEvent.click(toggle);
     await waitFor(() => expect(marketBotApi.saveSettings).toHaveBeenCalledWith({ contentPacks: ["1.6.0"] }));
-    await waitFor(() => expect(screen.getByLabelText("Include Polar Cap (1.6.0) Items")).toBeChecked());
+    await waitFor(() => expect(toggleOf("Polar Cap (1.6.0) Items")).toBeChecked());
 
     props.confirmAction.mockClear();
-    fireEvent.click(screen.getByLabelText("Include Polar Cap (1.6.0) Items"));
+    fireEvent.click(toggleOf("Polar Cap (1.6.0) Items"));
     await waitFor(() => expect(marketBotApi.saveSettings).toHaveBeenLastCalledWith({ contentPacks: [] }));
     expect(props.confirmAction).not.toHaveBeenCalled();
     expect(await screen.findByText(/items are excluded\. Existing listings stay/)).toBeInTheDocument();
@@ -293,7 +305,7 @@ describe("MarketBotOverlay", () => {
     vi.mocked(marketBotApi.saveSettings).mockResolvedValue({ safetyBackups: true, contentPacks: ["1.6.0"], vendorOnlyBuyback: true });
     const props = renderOverlay();
 
-    const toggle = await screen.findByLabelText("Buy Back Vendor-Only Schematics");
+    const toggle = (await selectTab("Buyback"), toggleOf("Buy Back Vendor-Only Schematics"));
     expect(toggle).not.toBeChecked();
     props.confirmAction.mockResolvedValueOnce(false);
     fireEvent.click(toggle);
@@ -306,10 +318,10 @@ describe("MarketBotOverlay", () => {
     vi.mocked(marketBotApi.status).mockResolvedValue(statusFixture({ contentPacks: [pack], settings: { safetyBackups: true, contentPacks: ["1.6.0"], vendorOnlyBuyback: true } }));
     fireEvent.click(toggle);
     await waitFor(() => expect(marketBotApi.saveSettings).toHaveBeenCalledWith({ vendorOnlyBuyback: true }));
-    await waitFor(() => expect(screen.getByLabelText("Buy Back Vendor-Only Schematics")).toBeChecked());
+    await waitFor(() => expect(toggleOf("Buy Back Vendor-Only Schematics")).toBeChecked());
 
     props.confirmAction.mockClear();
-    fireEvent.click(screen.getByLabelText("Buy Back Vendor-Only Schematics"));
+    fireEvent.click(toggleOf("Buy Back Vendor-Only Schematics"));
     await waitFor(() => expect(marketBotApi.saveSettings).toHaveBeenLastCalledWith({ vendorOnlyBuyback: false }));
     expect(props.confirmAction).not.toHaveBeenCalled();
   });
@@ -319,12 +331,12 @@ describe("MarketBotOverlay", () => {
       ...statusFixture().seed, ...schedule, exchangeId: String(schedule.exchangeId || "42"), enabled: Boolean(schedule.enabled)
     }));
     renderOverlay();
-    await selectTab("Reseed");
+    await selectTab("Pricing");
 
     const pricing = await screen.findByLabelText("Augment Pricing");
     expect(pricing).toHaveValue("discounted");
     fireEvent.change(pricing, { target: { value: "original" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save Reseed Schedule" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 
     await waitFor(() => expect(marketBotApi.saveSeedSchedule).toHaveBeenCalledWith({
       enabled: false,
@@ -348,14 +360,14 @@ describe("MarketBotOverlay", () => {
       ...statusFixture().seed, ...schedule, exchangeId: String(schedule.exchangeId || "42"), enabled: Boolean(schedule.enabled)
     }));
     renderOverlay();
-    await selectTab("Reseed");
+    await selectTab("Pricing");
 
     const augment = await screen.findByLabelText("Seed Augment Multiplier");
     expect(augment).toHaveValue(2);
     fireEvent.change(augment, { target: { value: "2.5" } });
     fireEvent.change(screen.getByLabelText("Seed Ranked Armor Multiplier"), { target: { value: "3" } });
     fireEvent.change(screen.getByLabelText("Seed Ranked Weapon Multiplier"), { target: { value: "1.5" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save Reseed Schedule" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 
     await waitFor(() => expect(marketBotApi.saveSeedSchedule).toHaveBeenCalledWith({
       enabled: false,
@@ -386,14 +398,14 @@ describe("MarketBotOverlay", () => {
       ...statusFixture().seed, ...schedule, exchangeId: String(schedule.exchangeId || "42"), enabled: Boolean(schedule.enabled)
     }));
     renderOverlay();
-    await selectTab("Reseed");
+    await selectTab("Pricing");
 
     const fuel = await screen.findByLabelText("Fuel Cell Stacks");
     expect(fuel).toHaveValue(2);
     expect(screen.queryByText("10 × 500 = 5,000 units")).not.toBeInTheDocument();
     fireEvent.change(fuel, { target: { value: "10" } });
     expect(screen.getByText("10 × 500 = 5,000 units")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Save Reseed Schedule" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 
     await waitFor(() => expect(marketBotApi.saveSeedSchedule).toHaveBeenCalledWith({
       enabled: false,
@@ -410,18 +422,17 @@ describe("MarketBotOverlay", () => {
 
   it("disables Run reseed now until a seed schedule has a saved exchange", async () => {
     renderOverlay();
-    await selectTab("Reseed");
+    await selectTab("Schedule");
 
     const runSeed = await screen.findByRole("button", { name: "Run Reseed Now" });
     expect(runSeed).toBeDisabled();
-    await selectTab("Buyback");
     expect(await screen.findByRole("button", { name: "Run Sweep Now" })).toBeEnabled();
   });
 
   it("confirms before removing NPC listings and reports the removed count", async () => {
     vi.mocked(marketBotApi.unseed).mockResolvedValue({ status: "unseeded", removedListings: "180", removedItems: "180", exchangeId: "42" });
     const props = renderOverlay();
-    await selectTab("Reseed");
+    await selectTab("Schedule");
 
     // Unlike Run reseed now, the unseed targets the exchange selected in the
     // dropdown, so it works without a saved seed schedule.
@@ -440,7 +451,7 @@ describe("MarketBotOverlay", () => {
       ...EXCHANGES,
       rows: [{ ...EXCHANGES.rows[0], orderCount: 10, botOrders: 0 }, EXCHANGES.rows[1]]
     });
-    await selectTab("Reseed");
+    await selectTab("Schedule");
 
     fireEvent.click(await screen.findByRole("button", { name: "Remove NPC Listings" }));
 
@@ -453,7 +464,7 @@ describe("MarketBotOverlay", () => {
       detail: "No bot listings on exchange 42; nothing removed and no backup was taken."
     });
     renderOverlay();
-    await selectTab("Reseed");
+    await selectTab("Schedule");
 
     fireEvent.click(await screen.findByRole("button", { name: "Remove NPC Listings" }));
 
@@ -463,7 +474,7 @@ describe("MarketBotOverlay", () => {
   it("does not remove NPC listings when the confirmation is declined", async () => {
     const props = renderOverlay();
     props.confirmAction.mockResolvedValue(false);
-    await selectTab("Reseed");
+    await selectTab("Schedule");
 
     fireEvent.click(await screen.findByRole("button", { name: "Remove NPC Listings" }));
 
@@ -479,7 +490,7 @@ describe("MarketBotOverlay", () => {
     renderOverlay();
 
     expect(await screen.findByText(/Missing required table/)).toBeInTheDocument();
-    expect(screen.queryByText("Buyback Sweeps")).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Buyback" })).not.toBeInTheDocument();
   });
 
   it("explains a missing seed plan", async () => {
@@ -490,7 +501,7 @@ describe("MarketBotOverlay", () => {
     renderOverlay();
 
     expect(await screen.findByText(/bundled market seed plan is missing/)).toBeInTheDocument();
-    expect(screen.queryByText("Buyback Sweeps")).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Buyback" })).not.toBeInTheDocument();
   });
 
   it("shows stored sweep log batches with purchase and skip reasons", async () => {
@@ -508,7 +519,7 @@ describe("MarketBotOverlay", () => {
       }]
     });
     renderOverlay();
-    await selectTab("Activity");
+    await selectTab("Buyback");
 
     expect(await screen.findByLabelText("Buyback Sweep Log")).toBeInTheDocument();
     expect(screen.getByText("Buyback Sweep Log")).toBeInTheDocument();
@@ -544,7 +555,7 @@ describe("MarketBotOverlay", () => {
       return { batches: [] };
     });
     renderOverlay();
-    await selectTab("Activity");
+    await selectTab("Buyback");
 
     fireEvent.click(await screen.findByRole("button", { name: "Refresh Log (Dry-Run)" }));
     await waitFor(() => expect(marketBotApi.refreshBuybackLog).toHaveBeenCalledWith({
@@ -576,7 +587,7 @@ describe("MarketBotOverlay", () => {
     });
     renderOverlay();
 
-    fireEvent.change(await screen.findByLabelText("Seed Plan"), { target: { value: "cheap-water" } });
+    fireEvent.change((await selectTab("Pricing"), screen.getByLabelText("Seed Plan")), { target: { value: "cheap-water" } });
     expect(screen.getByLabelText("Seed Plan Name")).toHaveValue("Cheap Water");
     fireEvent.click(screen.getByRole("button", { name: "Set as Active Plan" }));
     await waitFor(() => expect(marketBotApi.setActivePlan).toHaveBeenCalledWith({ planId: "cheap-water" }));
@@ -595,7 +606,7 @@ describe("MarketBotOverlay", () => {
     vi.mocked(marketBotApi.savePlanAs).mockResolvedValue({ id: "prod-prices", name: "Prod Prices", rows: 2905, active: false });
     renderOverlay();
 
-    const saveAs = await screen.findByRole("button", { name: "Save as New Plan" });
+    const saveAs = (await selectTab("Pricing"), screen.getByRole("button", { name: "Save as New Plan" }));
     expect(saveAs).toBeDisabled();
     expect(screen.getByRole("button", { name: "Save Plan Name" })).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Seed Plan Name"), { target: { value: "Prod Prices" } });
@@ -616,7 +627,7 @@ describe("MarketBotOverlay", () => {
     });
     renderOverlay();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Download CSV" }));
+    fireEvent.click((await selectTab("Pricing"), screen.getByRole("button", { name: "Download CSV" })));
     await waitFor(() => expect(marketBotApi.downloadPlanCsv).toHaveBeenCalledWith("bundled"));
     expect(createObjectURL).toHaveBeenCalled();
     expect(await screen.findByText(/Downloaded market-seed-bundled\.csv/)).toBeInTheDocument();
@@ -641,7 +652,7 @@ describe("MarketBotOverlay", () => {
       warnings: ["Left out 2 item(s) the Exchange never carries: Minotaur_Sword, ProcessedIce."]
     });
     renderOverlay();
-    fireEvent.change(await screen.findByLabelText("Seed Plan Name"), { target: { value: "Old Export" } });
+    fireEvent.change((await selectTab("Pricing"), screen.getByLabelText("Seed Plan Name")), { target: { value: "Old Export" } });
     const file = new File(["template_id,price\nWaterBottle,10\nMinotaur_Sword,5\n"], "old.csv", { type: "text/csv" });
     fireEvent.change(await screen.findByLabelText("Upload CSV"), { target: { files: [file] } });
     await waitFor(() => expect(marketBotApi.uploadPlanCsv).toHaveBeenCalled());
@@ -651,7 +662,7 @@ describe("MarketBotOverlay", () => {
 
   it("rejects SQL or non-CSV uploads before calling the import API", async () => {
     const props = renderOverlay();
-    fireEvent.change(await screen.findByLabelText("Seed Plan Name"), { target: { value: "Cheap Water" } });
+    fireEvent.change((await selectTab("Pricing"), screen.getByLabelText("Seed Plan Name")), { target: { value: "Cheap Water" } });
     const sqlFile = new File(["INSERT INTO items VALUES (1);"], "attack.csv", { type: "text/csv" });
     fireEvent.change(screen.getByLabelText("Upload CSV"), { target: { files: [sqlFile] } });
     await waitFor(() => {

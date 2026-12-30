@@ -18,6 +18,7 @@ export type CommunityAddonSummary = {
 export type AddonLifecycle = "active" | "deprecated" | "unsupported" | "removed" | "blocked";
 
 export type AddonProvenance = {
+  coverSha256?: string;
   indexUrl?: string;
   manifestUrl?: string;
   sourceUrl?: string;
@@ -69,6 +70,8 @@ export type LeadershipPlayer = {
 };
 
 export type AddonTestBuild = {
+  cover?: string;
+  coverSha256?: string;
   buildId: string;
   id: string;
   name: string;

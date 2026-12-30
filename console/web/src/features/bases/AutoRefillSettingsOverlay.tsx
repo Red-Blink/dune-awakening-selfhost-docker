@@ -1,12 +1,9 @@
+import { errorText } from "../../lib/display";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { basesApi } from "../../api/bases";
 import type { AutoRefillSettingKey, AutoRefillSettings, AutoRefillSettingsPatch } from "../../api/bases";
 import { modalFocus } from "../../components/common/accessibility";
-function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
-
 // Tuning for both auto-refill scanners. Fetches its own state rather than
 // taking it from BasesPanel: it needs the sources/defaults/limits/envNames the
 // panel never loads, and it opens rarely enough for one request on open.
@@ -211,7 +208,7 @@ export function AutoRefillSettingsOverlay({ onClose, onSaved, onError }: AutoRef
           </div>
         )}
 
-        {loading ? <p className="muted">Loading…</p> : state && (
+        {loading ? <p className="muted loading-dots" role="status">Loading</p> : state && (
           <>
             <div className="auto-refill-settings-group">
               <span className="auto-refill-settings-group-title">Generators &amp; Windtraps</span>

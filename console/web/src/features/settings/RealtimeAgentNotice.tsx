@@ -118,7 +118,7 @@ export function RealtimeAgentNotice({ needed, confirmAction }: { needed: boolean
   const removable = !needed && status.installed;
   if (!missing && !removable && !result) return null;
 
-  return <div className="realtime-agent-notice" role="status">
+  return <div className="sp-note sp-settings-agent" role="status">
     {missing && <>
       <p className="attention-text"><AlertTriangle size={16} aria-hidden="true" />{" "}
         {status.reason === "misconfigured"
@@ -127,13 +127,13 @@ export function RealtimeAgentNotice({ needed, confirmAction }: { needed: boolean
             ? "Realtime Data is enabled, but the position agent is installed and not answering."
             : "Realtime Data is enabled, but the position agent is not installed on this host. Without it the Realtime Data routes answer 503."}
       </p>
-      {status.reason !== "misconfigured" && <button type="button" disabled={working} onClick={() => { void change("install"); }}>
+      {status.reason !== "misconfigured" && <button type="button" className="sp-btn sm" disabled={working} onClick={() => { void change("install"); }}>
         {activity === "install" ? <><LoaderCircle size={16} aria-hidden="true" className="restore-step-spin" /> Setting Up...</> : status.installed ? "Rebuild Agent" : "Set Up Agent"}
       </button>}
     </>}
     {removable && <>
       <p className="muted">No API key uses Realtime Data any more, but the position agent is still installed{status.running ? " and running" : ""}.</p>
-      <button type="button" disabled={working} onClick={() => { void change("remove"); }}>
+      <button type="button" className="sp-btn sm" disabled={working} onClick={() => { void change("remove"); }}>
         {activity === "remove" ? <><LoaderCircle size={16} aria-hidden="true" className="restore-step-spin" /> Removing...</> : "Remove Agent"}
       </button>
     </>}

@@ -119,7 +119,8 @@ Updates that remove the owner's `settings:write` access are rejected so the loca
 | Action | Covers |
 |---|---|
 | `guilds:disband` | delete the guild |
-| `guilds:membership` | add a member, remove a member |
+| `guilds:edit` | change the name and description |
+| `guilds:membership` | add a member, remove a member, accept or withdraw an open invite |
 | `guilds:rank` | promote, demote |
 
 Add and remove stay one action deliberately: two directions of the same roster knob. Both `DELETE` patterns are anchored regexes rather than prefix rules, because `/api/guilds/{id}` and `/api/guilds/{id}/members/{playerId}` share a prefix and the variable segment comes before the part that distinguishes them — the same reason `bases:delete` needs a real regex.
@@ -196,6 +197,8 @@ So the removed names are kept as **aliases**. `players:mutate`, `guilds:mutate`,
 | `addons:mutate` | `remove`, `toggle`, `bridge`, `unclassified` |
 
 A `Deny` on a removed name still denies everything it used to; an `Allow` still grants everything it used to. `players:kick-all` is deliberately **not** in the list — it was already its own action before the split, so an alias must not hand it over.
+
+Guild names and descriptions need `guilds:edit`. An old `Allow guilds:mutate` does not grant that new permission. A stored `Deny guilds:mutate` also denies `guilds:edit` so a wildcard cannot silently enable editing. The migration notice includes this extra action for a denial.
 
 The asymmetry is the point:
 

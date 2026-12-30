@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { adminApi } from "../../api/admin";
 import { playersApi } from "../../api/players";
+import { openSection } from "./openSection";
 import { CharacterAdminUI } from "./CharacterAdminUI";
 
 vi.mock("../../api/admin", () => ({ adminApi: { itemCatalog: vi.fn() } }));
@@ -80,7 +81,7 @@ function renderResearch(confirmAction: Confirm = vi.fn().mockResolvedValue(true)
 
 async function openResearchTab(confirmAction?: Confirm) {
   renderResearch(confirmAction);
-  fireEvent.click(screen.getByRole("button", { name: "Research" }));
+  openSection("Research");
   await waitFor(() => expect(playersApi.researchItems).toHaveBeenCalled());
   await screen.findByTitle("Uniques");
   // The listing has arrived once the Reload button is back.

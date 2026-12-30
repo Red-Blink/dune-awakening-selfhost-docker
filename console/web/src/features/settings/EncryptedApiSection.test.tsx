@@ -28,7 +28,7 @@ test("shows status, address and the key fingerprint, and copies it", async () =>
   expect(await screen.findByText("Running")).toBeVisible();
   expect(screen.getByText(PIN)).toBeVisible();
   expect(screen.getByText(`https://${window.location.hostname}:8797`)).toBeVisible();
-  expect(screen.getByRole("checkbox", { name: /encrypted api access/i })).toBeChecked();
+  expect(screen.getByRole("switch", { name: "Encrypted API Access" })).toBeChecked();
   fireEvent.click(screen.getByRole("button", { name: /copy key fingerprint/i }));
   await waitFor(() => expect(copyText).toHaveBeenCalledWith(PIN));
   await waitFor(() => expect(screen.getByRole("button", { name: /copy key fingerprint/i })).toHaveTextContent("Copied"));
@@ -48,10 +48,10 @@ test("switching it on starts it and then shows the new fingerprint", async () =>
   mockedApi.mockResolvedValue(status({ enabled: false, running: false, state: "", health: "", fingerprint: "" }));
   mockedPost.mockResolvedValue(status());
   render(<EncryptedApiSection />);
-  expect(await screen.findByRole("checkbox", { name: /encrypted api access/i })).not.toBeChecked();
+  expect(await screen.findByRole("switch", { name: "Encrypted API Access" })).not.toBeChecked();
   expect(within(screen.getByRole("status", { name: "Encrypted API Status" })).getByText("Disabled")).toBeVisible();
   expect(screen.queryByRole("button", { name: /copy key fingerprint/i })).toBeNull();
-  fireEvent.click(screen.getByRole("checkbox", { name: /encrypted api access/i }));
+  fireEvent.click(screen.getByRole("switch", { name: "Encrypted API Access" }));
   await waitFor(() => expect(mockedPost).toHaveBeenCalledWith("/api/settings/encrypted-api", { enabled: true }));
   expect(await screen.findByText(PIN)).toBeVisible();
   expect(screen.queryByText(/Encrypted API access enabled/i)).toBeNull();
@@ -64,9 +64,9 @@ test("a failed start is reported and the section stays usable", async () => {
   mockedApi.mockResolvedValue(status({ enabled: false, running: false, fingerprint: "" }));
   mockedPost.mockRejectedValue(new Error("The encrypted API access could not be started."));
   render(<EncryptedApiSection />);
-  fireEvent.click(await screen.findByRole("checkbox", { name: /encrypted api access/i }));
+  fireEvent.click(await screen.findByRole("switch", { name: "Encrypted API Access" }));
   expect(await screen.findByText(/could not be started/i)).toBeVisible();
-  expect(screen.getByRole("checkbox", { name: /encrypted api access/i })).not.toBeDisabled();
+  expect(screen.getByRole("switch", { name: "Encrypted API Access" })).not.toBeDisabled();
 });
 
 test("refreshes Starting to Running without leaving the page", async () => {
@@ -75,7 +75,7 @@ test("refreshes Starting to Running without leaving the page", async () => {
   mockedPost.mockResolvedValue(status({ health: "starting" }));
   render(<EncryptedApiSection />);
   await act(async () => {});
-  fireEvent.click(screen.getByRole("checkbox", { name: /encrypted api access/i }));
+  fireEvent.click(screen.getByRole("switch", { name: "Encrypted API Access" }));
   await act(async () => {});
   expect(screen.getByText("Starting")).toBeVisible();
   expect(screen.queryByText("Running")).toBeNull();
@@ -103,10 +103,10 @@ test("a stale status response cannot undo a completed toggle", async () => {
   render(<EncryptedApiSection />);
   await act(async () => {});
   await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
-  fireEvent.click(screen.getByRole("checkbox", { name: /encrypted api access/i }));
+  fireEvent.click(screen.getByRole("switch", { name: "Encrypted API Access" }));
   await act(async () => {});
   await act(async () => { resolveOld(off); });
-  expect(screen.getByRole("checkbox", { name: /encrypted api access/i })).toBeChecked();
+  expect(screen.getByRole("switch", { name: "Encrypted API Access" })).toBeChecked();
   expect(screen.getByText("Running")).toBeVisible();
 });
 

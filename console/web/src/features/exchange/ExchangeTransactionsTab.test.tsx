@@ -19,6 +19,12 @@ const overview: ExchangeTransactionOverview = {
   topItems: [{ templateId: "AluminiumBar", displayName: "Aluminum Ingot", category: "resources", icon: null, events: 1, solari: "500" }],
   parties: { all: 3, player: 1, bot: 2, npc: 0 }, exchangeIds: ["77", "88"]
 };
+// The rare actions of a tab sit in a menu.
+function choose(item: string | RegExp, menu = "Filters and Actions") {
+  fireEvent.click(screen.getByRole("button", { name: menu }));
+  const name = typeof item === "string" ? new RegExp(`^${item}`) : item;
+  fireEvent.click(screen.queryByRole("menuitem", { name }) || screen.getByRole("menuitemradio", { name }));
+}
 const lastList = () => vi.mocked(exchangeApi.transactions).mock.lastCall?.[0];
 
 beforeEach(() => {
@@ -33,8 +39,9 @@ describe("ExchangeTransactionsTab", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Show Details for Spice Residue" }));
     expect(screen.getByText("9223372036854775000")).toBeInTheDocument();
     expect(screen.getByText("Additional Units")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close Details" }));
     const summary = screen.getByRole("group", { name: "Transaction Summary" });
-    await waitFor(() => expect(within(summary).getAllByText("−50% vs. the period before").length).toBe(3));
+    await waitFor(() => expect(within(summary).getAllByText("−50% vs. the period before").length).toBe(2));
     expect(within(summary).getByText("0% vs. the period before")).toBeInTheDocument();
   });
 
@@ -42,17 +49,17 @@ describe("ExchangeTransactionsTab", () => {
     render(<ExchangeTransactionsTab onError={vi.fn()} />);
     expect((await screen.findAllByText(/vs\. the period before/)).length).toBeGreaterThan(0);
     vi.mocked(exchangeApi.transactionOverview).mockReturnValue(new Promise(() => undefined));
-    fireEvent.click(screen.getByRole("radio", { name: "Last 90 Days" }));
+    choose("90 Days");
     await waitFor(() => expect(lastList()).toMatchObject({ hours: 2160 }));
     await waitFor(() => expect(screen.queryByText(/vs\. the period before/)).not.toBeInTheDocument());
   });
 
   it("applies period, party, search and exchange filters to the list and the overview", async () => {
     render(<ExchangeTransactionsTab onError={vi.fn()} />);
-    await screen.findByText("Spice Residue");
-    fireEvent.click(screen.getByRole("radio", { name: "Last 30 Days" }));
-    fireEvent.click(await screen.findByRole("button", { name: /Market Bots/ }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Exchange" }), { target: { value: "88" } });
+    await screen.findByRole("button", { name: "Show Details for Spice Residue" });
+    fireEvent.click(screen.getByRole("tab", { name: "30 Days" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Bots" }));
+    choose("Exchange 88");
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "spice" } });
     const expected = expect.objectContaining({ q: "spice", hours: 720, party: "bot", exchangeId: "88" });
     await waitFor(() => expect(exchangeApi.transactions).toHaveBeenLastCalledWith(expected));
@@ -77,7 +84,8 @@ describe("ExchangeTransactionsTab", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Show Details for Spice Residue" }));
     fireEvent.click(screen.getByRole("button", { name: "Show Only This Party" }));
     await waitFor(() => expect(lastList()).toMatchObject({ templateId: "AluminiumBar", ownerId: "100" }));
-    fireEvent.click(screen.getByRole("button", { name: "Open in Exchange" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show Details for Spice Residue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open in Market Board" }));
     expect(onOpenItem).toHaveBeenCalledWith({ id: "SpiceResidue", label: "Spice Residue" });
   });
 
@@ -85,32 +93,34 @@ describe("ExchangeTransactionsTab", () => {
     vi.mocked(exchangeApi.transactionOverview).mockRejectedValue(new Error("offline"));
     const onError = vi.fn();
     render(<ExchangeTransactionsTab onError={onError} />);
-    expect(await screen.findByText("Spice Residue")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Show Details for Spice Residue" })).toBeInTheDocument();
     expect(onError).not.toHaveBeenCalledWith("offline");
   });
 
   it("shows only the recorded orders for a wallet interval", async () => {
     const interval = { account: "5", from: "a", to: "b" };
     render(<ExchangeTransactionsTab onError={vi.fn()} interval={interval} />);
-    await screen.findByText("Spice Residue");
+    await screen.findByRole("button", { name: "Show Details for Spice Residue" });
     expect(lastList()).toMatchObject({ interval });
     expect(exchangeApi.transactionOverview).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: "Export CSV" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Filters and Actions" }));
+    expect(screen.queryByRole("menuitem", { name: /Export/ })).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "spice" } });
-    fireEvent.click(screen.getByRole("button", { name: "Players" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Players" }));
     await waitFor(() => expect(lastList()).toMatchObject({ interval, q: "spice", party: "player" }));
   });
 
   it("exports one bounded snapshot with a pinned end time and safe cells", async () => {
     const rows = Array.from({ length: 204 }, (_, index) => ({ ...sale, id: String(index), ownerName: "=HYPERLINK(1)" }));
     const { container } = render(<ExchangeTransactionsTab onError={vi.fn()} />);
-    await within(container).findByText("Spice Residue");
+    await within(container).findByRole("button", { name: "Show Details for Spice Residue" });
     vi.mocked(exchangeApi.transactions).mockImplementation(async (params) => ({ capabilities: {}, rows: params?.exportMode ? rows : [sale], totalCount: 204, summary: { events: 204, units: "0", solari: "0", firstCapturedAt: null }, retentionDays: 0 }));
     let blob: Blob | undefined;
     URL.createObjectURL = vi.fn((value: Blob | MediaSource) => { blob = value as Blob; return "blob:test"; });
     URL.revokeObjectURL = vi.fn();
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
-    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    choose("Export Transactions");
     await waitFor(() => expect(click).toHaveBeenCalled());
     const calls = vi.mocked(exchangeApi.transactions).mock.calls.filter(([params]) => params?.exportMode);
     expect(calls).toHaveLength(1);

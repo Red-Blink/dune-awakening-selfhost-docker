@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { adminApi } from "../../api/admin";
 import { playersApi } from "../../api/players";
+import { openSection } from "./openSection";
 import { CharacterAdminUI } from "./CharacterAdminUI";
 
 vi.mock("../../api/admin", () => ({
@@ -66,7 +67,7 @@ beforeEach(() => {
 
 async function openJourney() {
   render(<CharacterAdminUI {...baseProps} detail={{ player: { actual_online_status: "Offline" } }} />);
-  fireEvent.click(screen.getByRole("button", { name: "Journey" }));
+  openSection("Journey");
   return await screen.findByRole("button", { name: "Story (1)" });
 }
 
@@ -77,7 +78,7 @@ describe("Third ability slot repair", () => {
     render(<CharacterAdminUI {...baseProps} confirmAction={confirmAction}
       formatMutationResult={(response: unknown) => (response as { message?: string }).message || ""}
       detail={{ player: { actual_online_status: status } }} />);
-    fireEvent.click(screen.getByRole("button", { name: "Admin" }));
+    openSection("Admin");
     const button = await screen.findByRole("button", { name: "Repair Slot" });
     return { button, confirmAction };
   }

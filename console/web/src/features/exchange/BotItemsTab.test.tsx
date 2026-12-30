@@ -23,6 +23,14 @@ const savedPayload = async () => {
   return vi.mocked(marketBotItemsApi.save).mock.lastCall![0];
 };
 
+// The rare actions of a tab sit in a menu.
+function choose(item: string | RegExp, menu = "Filters and Actions") {
+  fireEvent.click(screen.getByRole("button", { name: menu }));
+  const name = typeof item === "string" ? new RegExp(`^${item}`) : item;
+  fireEvent.click(screen.queryByRole("menuitem", { name }) || screen.getByRole("menuitemradio", { name }));
+}
+const rowOf = (name: string) => screen.getByText(name).closest<HTMLElement>(".sp-row")!;
+async function startSelecting() { await screen.findByRole("button", { name: "Add Item" }); choose("Select Several"); }
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(marketBotItemsApi.save).mockResolvedValue({ overrides: {}, newItems: {} });
@@ -32,7 +40,7 @@ beforeEach(() => {
 describe("BotItemsTab", () => {
   it("shows the in-game price beside the plan price and follows edits", async () => {
     render(<BotItemsTab onError={vi.fn()} />);
-    const row = (await screen.findByText("Knife")).closest("tr")!;
+    const row = (await screen.findByText("Knife")).closest<HTMLElement>(".sp-row")!;
     expect(within(row).getByText("800")).toBeInTheDocument();
     fireEvent.change(price("Knife"), { target: { value: "2000" } });
     expect(within(row).getByText("1,600")).toBeInTheDocument();
@@ -47,10 +55,10 @@ describe("BotItemsTab", () => {
     await screen.findByText("Grip");
     fireEvent.change(price("Grip"), { target: { value: "5" } });
     expect(screen.getByText("960,000")).toBeInTheDocument();
-    const polar = screen.getByText("Polar").closest("tr")!;
+    const polar = rowOf("Polar");
     expect(within(polar).getByText("Polar Cap (1.6.0) — Off")).toBeInTheDocument();
     expect(within(polar).getByText("Not Sold")).toBeInTheDocument();
-    const banned = screen.getByText("Banned").closest("tr")!;
+    const banned = rowOf("Banned");
     expect(within(banned).getByText("Unsafe — Excluded")).toBeInTheDocument();
     for (const control of within(banned).getAllByRole("spinbutton")) expect(control).toBeDisabled();
     expect(sell("Banned")).toBeDisabled();
@@ -74,7 +82,7 @@ describe("BotItemsTab", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Show Grades of Rifle" }));
     fireEvent.click(sell("Rifle Grade 1"));
     expect(screen.getByRole("checkbox", { name: "Sell All Grades of Rifle" })).toBePartiallyChecked();
-    fireEvent.click(screen.getByRole("button", { name: /^On/ }));
+    fireEvent.click(screen.getByRole("tab", { name: "On Sale" }));
     expect(screen.getByText(/2 of 3 grades/)).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Sell All Grades of Rifle" })).toBePartiallyChecked();
     fireEvent.click(screen.getByRole("checkbox", { name: "Sell All Grades of Rifle" }));
@@ -85,10 +93,11 @@ describe("BotItemsTab", () => {
 
   it("never applies bulk actions to rows the filters hide", async () => {
     render(<BotItemsTab onError={vi.fn()} />);
-    fireEvent.click(await screen.findByRole("checkbox", { name: "Select Knife" }));
+    await startSelecting();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Knife" }));
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "rifle" } });
-    expect(screen.queryByRole("group", { name: "Selected Items" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select All on This Page" }));
+    expect(screen.getByText("0 Selected")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Select All 3 Matching" }));
     expect(screen.getByText("3 Selected")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Turn Off" }));
     expect((await savedPayload()).overrides).toEqual({ Rifle: { 0: { enabled: false }, 1: { enabled: false }, 2: { enabled: false } } });
@@ -96,21 +105,37 @@ describe("BotItemsTab", () => {
 
   it("adjusts selected prices by percent with a preview", async () => {
     render(<BotItemsTab onError={vi.fn()} />);
-    fireEvent.click(await screen.findByRole("checkbox", { name: "Select All Grades of Rifle" }));
+    await startSelecting();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select All Grades of Rifle" }));
     fireEvent.click(screen.getByRole("button", { name: "Adjust Prices" }));
     const dialog = screen.getByRole("dialog", { name: "Adjust Plan Prices" });
     expect(within(dialog).getByText("4,500")).toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText("Value"), { target: { value: "0" } });
-    expect(within(dialog).getByRole("button", { name: "Apply to Selection" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Apply to 3 Items" })).toBeDisabled();
     fireEvent.change(within(dialog).getByLabelText("Value"), { target: { value: "50" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Apply to Selection" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Apply to 3 Items" }));
     expect((await savedPayload()).overrides).toEqual({ Rifle: { 0: { price: 2500 }, 1: { price: 4500 }, 2: { price: 6000 } } });
+  });
+
+  it("adjusts everything the filters show when nothing is selected, and matches a player price", async () => {
+    list([item("Knife", { playerPrice: 400 }), item("Rifle", { price: 5000 })]);
+    render(<BotItemsTab onError={vi.fn()} />);
+    await screen.findByText("Knife");
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "rifle" } });
+    fireEvent.click(screen.getByRole("button", { name: "Adjust Prices" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply to 1 Item" }));
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
+    // 400 in the game is 500 in the plan at a factor of 0.8.
+    choose("Match Best Player Price", "Actions for Knife");
+    expect((await savedPayload()).overrides).toEqual({ Knife: { 0: { price: 500 } }, Rifle: { 0: { price: 4500 } } });
   });
 
   it("removes an override instead of storing the plan's own values", async () => {
     list([item("Knife", { price: 700, planPrice: 1000, overridden: true })]);
     render(<BotItemsTab onError={vi.fn()} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Reset Price of Knife to Plan" }));
+    await screen.findByText("Knife");
+    expect(rowOf("Knife")).toHaveTextContent("−30% of plan price 1,000");
+    choose("Reset to Plan", "Actions for Knife");
     expect((await savedPayload()).overrides).toEqual({ Knife: { 0: {} } });
   });
 
@@ -136,12 +161,12 @@ describe("BotItemsTab", () => {
     render(<BotItemsTab onError={vi.fn()} />);
     await screen.findByText("Handmade");
     fireEvent.change(price("Handmade"), { target: { value: "350" } });
-    fireEvent.click(within(screen.getByText("Old").closest("tr")!).getByRole("button", { name: "Remove" }));
+    choose("Remove Item", "Actions for Old");
     expect(screen.getByText(/Removed when you save/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Add Item" }));
     fireEvent.click(await screen.findByRole("button", { name: "Add Cup" }));
     fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0]);
-    expect(within(screen.getByText("Cup").closest("tr")!).getByText("After Saving")).toBeInTheDocument();
+    expect(within(rowOf("Cup")).getByText("In-game price after saving")).toBeInTheDocument();
     expect(await savedPayload()).toEqual({
       overrides: {}, removedNewItems: ["Old"],
       newItems: {
@@ -177,7 +202,7 @@ describe("BotItemsTab", () => {
     list([item("Cheap", { price: 10 }), item("Dear", { price: 900 })]);
     render(<BotItemsTab onError={vi.fn()} />);
     await screen.findByText("Cheap");
-    fireEvent.click(screen.getByRole("button", { name: "Sort by Plan Price" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sort by Price in Solari" }));
     fireEvent.change(price("Dear"), { target: { value: "1" } });
     expect(screen.getAllByRole("spinbutton", { name: / Price$/ }).map((input) => input.getAttribute("aria-label"))).toEqual(["Cheap Price", "Dear Price"]);
   });
@@ -197,8 +222,9 @@ describe("BotItemsTab", () => {
   it("removes only the added grade when the plan lists another grade of the item", async () => {
     list([item("Gun", { qualityLevel: 1, price: 50 }), item("Gun", { isNew: true, planPrice: undefined })]);
     render(<BotItemsTab onError={vi.fn()} />);
-    fireEvent.click(await screen.findByRole("checkbox", { name: "Group Grades" }));
-    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await screen.findByRole("button", { name: "Add Item" });
+    choose("Group Grades");
+    choose("Remove Item", "Actions for Gun");
     fireEvent.change(price("Gun Grade 1"), { target: { value: "60" } });
     expect(await savedPayload()).toEqual({ overrides: { Gun: { 1: { price: 60 } } }, newItems: {}, removedNewItems: ["Gun"] });
   });
@@ -207,14 +233,14 @@ describe("BotItemsTab", () => {
     list([item("Knife"), item("Vendor", { vendorOnly: true, enabled: false, planEnabled: false }), item("Polar", { content: "1.6.0", price: 5, planPrice: 10 })], [{ id: "1.6.0", label: "Polar Cap (1.6.0)", items: 1, enabled: true }]);
     render(<BotItemsTab onError={vi.fn()} />);
     await screen.findByText("Knife");
-    fireEvent.click(screen.getByRole("button", { name: /^Vendor-Only/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Vendor-Only/ }));
     expect(screen.queryByText("Knife")).not.toBeInTheDocument();
     expect(sell("Vendor")).not.toBeChecked();
-    fireEvent.click(screen.getByRole("button", { name: /^Custom/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Custom/ }));
     expect(screen.getByText("Polar")).toBeInTheDocument();
     expect(screen.queryByText("Vendor")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /^All/ }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Content" }), { target: { value: "base" } });
+    fireEvent.click(screen.getByRole("tab", { name: /^All/ }));
+    choose("Base Game");
     expect(screen.queryByText("Polar")).not.toBeInTheDocument();
   });
 

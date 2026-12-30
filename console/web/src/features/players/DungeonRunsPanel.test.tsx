@@ -38,8 +38,10 @@ describe("DungeonRunsPanel", () => {
     renderPanel();
     await waitFor(() => expect(screen.getByText("3 dungeon and difficulty pairs · 7 runs")).toBeInTheDocument());
     expect(screen.getByText("14:33")).toBeInTheDocument();
-    const firstCells = [...document.querySelectorAll('.dungeon-runs-table td[data-column="dungeon"]')].map((cell) => cell.textContent);
-    expect(firstCells).toEqual(["Darkness", "Fire Lab", "Fire Lab"]);
+    // The hardest runs lead; the same difficulty is ranked by time.
+    const ranked = within(screen.getByRole("table", { name: "Best Times" })).getAllByRole("row").slice(1).map((row) => Number(row.textContent!.match(/Level (\d+)/)![1]));
+    expect(ranked).toEqual([...ranked].sort((a, b) => b - a));
+    expect(ranked).toHaveLength(3);
     const dungeonSelect = screen.getByRole("combobox", { name: "Dungeon" });
     expect(within(dungeonSelect).getAllByRole("option").map((option) => option.textContent)).toEqual(["All Dungeons", "Darkness", "Fire Lab"]);
     fireEvent.change(dungeonSelect, { target: { value: "DA_Dgn_136_Fire" } });
@@ -50,9 +52,9 @@ describe("DungeonRunsPanel", () => {
   it("opens known members and shows a diagnostic ID for unresolved members", async () => {
     const { onOpenPlayer } = renderPanel();
     await waitFor(() => expect(screen.getAllByRole("button", { name: "Aster" }).length).toBeGreaterThan(0));
-    fireEvent.click(screen.getByRole("button", { name: "Brin" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Brin" })[0]);
     expect(onOpenPlayer).toHaveBeenCalledWith({ actorId: 38, characterName: "Brin" });
-    expect(screen.getByText("Unknown Character")).toHaveAttribute("title", "Controller ID: 52");
+    expect(screen.getAllByText("Unknown Character")[0]).toHaveAttribute("title", "Controller ID: 52");
     expect(screen.queryByRole("button", { name: "Unknown Character" })).not.toBeInTheDocument();
   });
 
@@ -62,10 +64,10 @@ describe("DungeonRunsPanel", () => {
       entries: [{ runCount: 2, best: run(1, "DA_Dng_HalloweenEvent_2026", 1, 179000, [gone]) }]
     });
     renderPanel();
-    const row = (await screen.findByText("Halloween Event", { selector: "td span" })).closest("tr") as HTMLElement;
+    const row = (await screen.findByText("Halloween Event", { selector: "strong" })).closest('[role="row"]') as HTMLElement;
     expect(within(row).getByText("2:59")).toBeInTheDocument();
-    expect(within(row).getByText("Unknown Character")).toHaveAttribute("title", "Controller ID: 52");
-    expect(row.querySelector('td[data-column="runs"]')).toHaveTextContent("2");
+    expect(within(row).getAllByText("Unknown Character")[0]).toHaveAttribute("title", "Controller ID: 52");
+    expect(within(row).getByText("2 runs")).toBeInTheDocument();
   });
 
   it("pages all runs from the server with the current filters", async () => {
@@ -75,7 +77,7 @@ describe("DungeonRunsPanel", () => {
     });
     renderPanel();
     await waitFor(() => expect(screen.getByText("3 dungeon and difficulty pairs · 7 runs")).toBeInTheDocument());
-    fireEvent.click(screen.getByRole("radio", { name: "All Runs" }));
+    fireEvent.click(screen.getByRole("tab", { name: /^All Runs/ }));
     fireEvent.change(screen.getByRole("combobox", { name: "Dungeon" }), { target: { value: "DA_Dgn_136_Fire" } });
     await waitFor(() => expect(dungeonsApi.runs).toHaveBeenLastCalledWith({ dungeonId: "DA_Dgn_136_Fire", difficulty: null, playerId: undefined, page: 0, pageSize: 50 }));
     expect(await screen.findByText("120 of 300 runs · Newest First")).toBeInTheDocument();
@@ -90,12 +92,12 @@ describe("DungeonRunsPanel", () => {
     await waitFor(() => expect(dungeonsApi.leaderboard).toHaveBeenCalled());
     const input = screen.getByPlaceholderText("Filter by Character Name or Actor ID");
     fireEvent.change(input, { target: { value: "aster" } });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.keyDown(screen.getByPlaceholderText("Filter by Character Name or Actor ID"), { key: "Enter" });
     await waitFor(() => expect(dungeonsApi.leaderboard).toHaveBeenCalledWith({ playerId: "25" }));
     expect(screen.getByText("Showing runs for")).toBeInTheDocument();
 
     fireEvent.change(input, { target: { value: "Ast" } });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.keyDown(screen.getByPlaceholderText("Filter by Character Name or Actor ID"), { key: "Enter" });
     expect(await screen.findByText("More than one player matches. Enter the full character name or actor ID.")).toBeInTheDocument();
   });
 
@@ -110,15 +112,15 @@ describe("DungeonRunsPanel", () => {
       return { capabilities: { dungeons: true }, entries };
     });
     renderPanel();
-    const input = await screen.findByLabelText("Filter by Character Name or Actor ID");
+    const input = await screen.findByPlaceholderText("Filter by Character Name or Actor ID");
     fireEvent.change(input, { target: { value: "Aster" } });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.keyDown(screen.getByPlaceholderText("Filter by Character Name or Actor ID"), { key: "Enter" });
     await screen.findByText("1 dungeon and difficulty pairs · 4 runs");
     fireEvent.change(input, { target: { value: "Brin" } });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
-    await screen.findByText("Loading dungeon runs…", { selector: "p" });
+    fireEvent.keyDown(screen.getByPlaceholderText("Filter by Character Name or Actor ID"), { key: "Enter" });
+    await screen.findByText("Loading Dungeon Runs", { selector: "p" });
     expect(screen.queryByText("1 dungeon and difficulty pairs · 4 runs")).not.toBeInTheDocument();
-    expect(document.querySelectorAll(".dungeon-runs-table tbody tr td[data-column]").length).toBe(0);
+    expect(screen.getAllByRole("row")).toHaveLength(1);
     resolveSecond({ capabilities: { dungeons: true }, entries: [entries[2]] });
     expect(await screen.findByText("1 dungeon and difficulty pairs · 2 runs")).toBeInTheDocument();
   });
@@ -136,10 +138,10 @@ describe("DungeonRunsPanel", () => {
     renderPanel();
     await screen.findByText("3 dungeon and difficulty pairs · 7 runs");
     vi.mocked(dungeonsApi.leaderboard).mockRejectedValueOnce(new Error("request failed"));
-    fireEvent.change(screen.getByLabelText("Filter by Character Name or Actor ID"), { target: { value: "25" } });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.change(screen.getByPlaceholderText("Filter by Character Name or Actor ID"), { target: { value: "25" } });
+    fireEvent.keyDown(screen.getByPlaceholderText("Filter by Character Name or Actor ID"), { key: "Enter" });
     expect(await screen.findByText("Dungeon runs couldn't be loaded.")).toBeInTheDocument();
-    expect(screen.queryByText("Loading dungeon runs…")).not.toBeInTheDocument();
+    expect(screen.queryByText("Loading Dungeon Runs")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     await screen.findByText("3 dungeon and difficulty pairs · 7 runs");
     expect(dungeonsApi.leaderboard).toHaveBeenLastCalledWith({ playerId: "25" });
@@ -150,9 +152,9 @@ describe("DungeonRunsPanel", () => {
     vi.mocked(playersApi.list).mockImplementationOnce(() => new Promise((resolve) => { completeLookup = resolve; }));
     renderPanel();
     await screen.findByText("3 dungeon and difficulty pairs · 7 runs");
-    fireEvent.change(screen.getByLabelText("Filter by Character Name or Actor ID"), { target: { value: "Aster" } });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.change(screen.getByPlaceholderText("Filter by Character Name or Actor ID"), { target: { value: "Aster" } });
+    fireEvent.keyDown(screen.getByPlaceholderText("Filter by Character Name or Actor ID"), { key: "Enter" });
+    fireEvent.change(screen.getByPlaceholderText("Filter by Character Name or Actor ID"), { target: { value: "" } });
     await act(async () => completeLookup({ rows: [{ actor_id: 25, character_name: "Aster" }], totalCount: 1, totalPlayers: 1, capabilities: {} }));
     expect(screen.queryByText("Showing runs for")).not.toBeInTheDocument();
     expect(dungeonsApi.leaderboard).not.toHaveBeenCalledWith({ playerId: "25" });
@@ -163,12 +165,12 @@ describe("DungeonRunsPanel", () => {
       .mockResolvedValueOnce({ rows: [{ actor_id: 25, character_name: "Aster" }], totalCount: 1, totalPlayers: 1, capabilities: {} })
       .mockResolvedValueOnce({ rows: [], totalCount: 0, totalPlayers: 0, capabilities: {} });
     renderPanel();
-    const input = await screen.findByLabelText("Filter by Character Name or Actor ID");
+    const input = await screen.findByPlaceholderText("Filter by Character Name or Actor ID");
     fireEvent.change(input, { target: { value: "Aster" } });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.keyDown(screen.getByPlaceholderText("Filter by Character Name or Actor ID"), { key: "Enter" });
     await screen.findByText("Showing runs for");
     fireEvent.change(input, { target: { value: "nobody" } });
-    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    fireEvent.keyDown(screen.getByPlaceholderText("Filter by Character Name or Actor ID"), { key: "Enter" });
     expect(await screen.findByText("No player matches that name.")).toBeInTheDocument();
     expect(screen.queryByText("Showing runs for")).not.toBeInTheDocument();
   });

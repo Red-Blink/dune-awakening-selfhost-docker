@@ -12,7 +12,7 @@ beforeEach(() => {
     return new Response(JSON.stringify({
       lang,
       dir: "ltr",
-      translations: lang === "FR" ? { Home: "Accueil" } : { Home: "Startseite", Ready: "Bereit", Stop: "Stoppen", "{count0} of {count1}": "{count0} von {count1}", "{count0} ready out of {count1}": "{count1} insgesamt, {count0} bereit" }
+      translations: lang === "FR" ? { Home: "Accueil" } : { Home: "Startseite", Ready: "Bereit", Stop: "Stoppen", "Loading community addons...": "Community-Addons werden geladen…", "{count0} of {count1}": "{count0} von {count1}", "{count0} ready out of {count1}": "{count1} insgesamt, {count0} bereit" }
     }), { status: 200, headers: { "content-type": "application/json" } });
   });
   saveSelectedLanguage("DE");
@@ -41,6 +41,11 @@ function Fixture({ count = "3 / 40", message = "Ready", attribute = "title", val
     <input data-testid="control" {...{ [attribute]: value ?? undefined }} />
   </div>;
 }
+
+test("animated loading labels use older translated phrases without doubling their dots", async () => {
+  render(<><ConsoleLanguageObserver /><span className="loading-dots" role="status">Loading Community Addons</span></>);
+  await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Community-Addons werden geladen"));
+});
 
 test("returning to English preserves the latest untranslated live player count", async () => {
   const view = render(<Fixture />);

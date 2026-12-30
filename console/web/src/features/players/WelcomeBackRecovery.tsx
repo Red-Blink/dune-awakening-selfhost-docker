@@ -82,14 +82,14 @@ export function WelcomeBackRecovery({ playerId, playerName, offline, confirm }: 
     }
   }
 
-  return <div className="playerAdmin_repairRow welcomeBackRepair">
-    <span className="playerAdmin_repairLabel">
-      <span>Welcome Back</span>
-      <em>{status}{entry.tier ? ` · Tier ${entry.tier}` : ""}</em>
-    </span>
-    {review && <button type="button" disabled={!offline || busy || !pack} onClick={() => void approve()}>
+  return <div className="welcomeBackRepair">
+    <div className="sp-setting"><div>
+      <strong>Welcome Back</strong>
+      <small>{status}{entry.tier ? ` · Tier ${entry.tier}` : ""}</small>
+    </div>
+    {review && <button type="button" className="sp-btn sm" disabled={!offline || busy || !pack} onClick={() => void approve()}>
       {busy ? "Checking…" : "Recover Package"}
-    </button>}
+    </button>}</div>
     <div className="welcomeBackContent">
       {review ? <>
         <span>Funcom couldn’t confirm the claim. Ask the player to check Rewards and their backpack first.</span>

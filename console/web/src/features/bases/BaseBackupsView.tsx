@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { AlertTriangle, Download, FileJson, FolderOpen, Pencil, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, Archive, Download, FileArchive, FileJson, FileUp, FolderOpen, Pencil, Trash2, Upload, RefreshCw } from "lucide-react";
+import { Actions, Dialog, Empty, MenuButton, PageHead, Skeleton } from "../../spatial";
+import "./spatial.css";
 import { ApiError } from "../../api/client";
 import { baseBackupsApi, type BaseBackupFailureBody, type BaseBackupRow, type BaseBackupVersion } from "../../api/baseBackups";
 import { playersApi } from "../../api/players";
@@ -7,7 +9,7 @@ import { SegmentedControl } from "../../components/common/SegmentedControl";
 import { saveDownload } from "./saveDownload";
 import { DataTable, useSortableRows } from "../../components/common/DataTable";
 import { TechnicalDetails } from "../../components/common/DisplayPrimitives";
-import { formatUiSentence } from "../../lib/display";
+import { formatUiSentence, errorText } from "../../lib/display";
 
 type ConfirmOptions = {
   title?: string;
@@ -29,6 +31,7 @@ type BaseBackupsViewProps = {
   embedded?: boolean;
   // The Bases page's "Bases | Base Backups" toggle, rendered in the title.
   viewSwitch?: ReactNode;
+  onCount?: (count: number) => void;
 };
 
 type ViewResult = {
@@ -44,10 +47,6 @@ type ViewResult = {
 };
 
 type ImportTarget = { pawnId: string; name: string; online: boolean };
-
-function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function failureBody(error: unknown): BaseBackupFailureBody {
   return error instanceof ApiError ? error.body as BaseBackupFailureBody : {};
@@ -158,7 +157,7 @@ function PlayerPicker({ label, chooseLabel, disabled, onChoose, onFailure }: {
   </div>;
 }
 
-export function BaseBackupsView({ onError, confirmAction, playerId = "", playerName = "", playerOnline = false, embedded = false, viewSwitch }: BaseBackupsViewProps) {
+export function BaseBackupsView({ onError, confirmAction, playerId = "", playerName = "", playerOnline = false, embedded = false, viewSwitch, onCount }: BaseBackupsViewProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [rows, setRows] = useState<BaseBackupRow[]>([]);
   const [supported, setSupported] = useState(true);
@@ -178,6 +177,8 @@ export function BaseBackupsView({ onError, confirmAction, playerId = "", playerN
   const [editOwner, setEditOwner] = useState<ImportTarget | null>(null);
   const [editMap, setEditMap] = useState("");
   const [saving, setSaving] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
   useEffect(() => { void load(); }, [playerId]);
@@ -201,6 +202,8 @@ export function BaseBackupsView({ onError, confirmAction, playerId = "", playerN
       setMissing(response.missing || []);
       setMaps(response.maps || []);
       setRows(response.rows || []);
+      setLoaded(true);
+      onCount?.(response.rows?.length || 0);
     } catch (error) {
       showResult({ status: "failed", title: "Base Backups Could Not Be Loaded", message: errorText(error) });
     } finally {
@@ -236,6 +239,7 @@ export function BaseBackupsView({ onError, confirmAction, playerId = "", playerN
       const response = await baseBackupsApi.importFile(file, receiver.pawnId, allowVersionMismatch);
       const { counts } = response;
       clearFile();
+      setUploading(false);
       showResult({
         status: "succeeded",
         title: "Base Backup Imported",
@@ -428,7 +432,6 @@ export function BaseBackupsView({ onError, confirmAction, playerId = "", playerN
   const columns = embedded
     ? ["name", "map", "pieces", "placeables", "items"]
     : ["ownerName", "name", "map", "pieces", "placeables", "items"];
-  const Heading = embedded ? "h4" : "h2";
 
   // Opens as an expanded row directly under the backup being edited.
   const editPanel = editing && <div ref={editPanelRef} className="base-backup-edit" role="group" aria-label={`Edit ${editing.name}`}>
@@ -458,19 +461,7 @@ export function BaseBackupsView({ onError, confirmAction, playerId = "", playerN
     </div>
   </div>;
 
-  return <section className={embedded ? "playerAdmin_box base-backups-view" : "panel base-backups-view"}>
-    <div className="panel-title">
-      <div>
-        <Heading>Base Backups</Heading>
-        {embedded && <p className="playerAdmin_note">Bases {playerName || "this player"} picked up with the in-game base backup tool.</p>}
-      </div>
-      {viewSwitch}
-      <div className="action-row">
-        <button disabled={loading || busy} onClick={() => void load()}>Refresh</button>
-      </div>
-    </div>
-
-    {result && <div className={`result-panel home-task-result result-${result.status === "succeeded" ? "ok" : "fail"}${result.persistent ? " result-persistent" : ""}`} aria-live="polite">
+  const resultPanel = result && <div className={`result-panel home-task-result result-${result.status === "succeeded" ? "ok" : "fail"}${result.persistent ? " result-persistent" : ""}`} aria-live="polite">
       <strong>{result.title}</strong>
       <p>{formatUiSentence(result.message)}</p>
       {/* Technical details are debug-only by default; a timeout's step and
@@ -483,7 +474,20 @@ export function BaseBackupsView({ onError, confirmAction, playerId = "", playerN
       </div>}
       {result.details && <TechnicalDetails text={result.details} className={result.persistent ? "base-backup-result-details" : ""} />}
       {result.persistent && <button type="button" onClick={() => setResult(null)}>Dismiss</button>}
-    </div>}
+    </div>;
+
+  const view = <section className="playerAdmin_box base-backups-view">
+    <div className="panel-title">
+      <div>
+        <h4>Base Backups</h4>
+        <p className="playerAdmin_note">Bases {playerName || "this player"} picked up with the in-game base backup tool.</p>
+      </div>
+      <div className="action-row">
+        <button disabled={loading || busy} onClick={() => void load()}>Refresh</button>
+      </div>
+    </div>
+
+    {resultPanel}
 
     {!supported ? <div className="result-panel result-fail">
       <strong>Base Backups Unavailable</strong>
@@ -508,21 +512,13 @@ export function BaseBackupsView({ onError, confirmAction, playerId = "", playerN
         {importFile && <button disabled={busy} onClick={clearFile}>Clear</button>}
       </div>
 
-      {!embedded && <div className="base-backup-target">
-        {target ? <p className="base-backup-target-chosen">
-          <span>Importing to <strong>{target.name}</strong>{target.online ? " (online)" : ""}</span>
-          <button type="button" disabled={busy} onClick={() => setTarget(null)}>Change</button>
-        </p> : <PlayerPicker label="Search for the receiving player" chooseLabel={(name) => `Import to ${name}`}
-          disabled={busy} onChoose={setTarget} onFailure={searchFailed} />}
-      </div>}
-
       <p className="action-help-note">
         An export includes the base's pieces, placeables, land claim and everything stored in it. Importing creates a new backup for the receiving player, who redeploys it with the in-game base backup tool. The original backup is not changed.
       </p>
 
       <DataTable
         rows={sort.sortedRows}
-        emptyMessage={loading ? "Loading base backups..." : "No base backups found. A base appears here after a player picks it up with the in-game base backup tool."}
+        emptyMessage={loading ? <span className="loading-dots">Loading Base Backups</span> : "No base backups found. A base appears here after a player picks it up with the in-game base backup tool."}
         columns={columns}
         columnLabels={{ ownerName: "Owner", name: "Backup" }}
         tableClassName="base-backups-table"
@@ -553,4 +549,40 @@ export function BaseBackupsView({ onError, confirmAction, playerId = "", playerN
       />
     </>}
   </section>;
+
+  if (embedded) return view;
+  return <>
+    <PageHead title="Bases" intro="Keep every base powered and supplied. The bases that run out first are on top.">
+      <Actions more={[{ label: "Refresh", icon: RefreshCw, disabled: loading || busy, run: () => void load() }, { label: "Upload Base File", icon: Upload, disabled: !supported || busy, run: () => setUploading(true) }]} />
+    </PageHead>
+    {viewSwitch && <div>{viewSwitch}</div>}
+    {!uploading && !editing && resultPanel}
+    {!loaded && loading ? <Skeleton kinds={["rows"]} label="Loading Base Backups" /> : <section className="sp-card flush">
+      <div className="sp-card-head"><h2>Saved Copies of Bases</h2><button type="button" className="sp-btn sm sp-push" disabled={!supported || busy} onClick={() => setUploading(true)}><Upload size={15} aria-hidden="true" />Upload File</button></div>
+      {!supported ? <Empty icon={Archive} title="Base Backups Unavailable">This game database does not provide the base backup tables and functions needed for export and import.{missing.length > 0 ? ` Missing: ${missing.join(", ")}` : ""}</Empty>
+        : !rows.length ? <Empty icon={Archive} title="No Base Backups">A base appears here after a player picks it up with the in-game base backup tool, or after you upload a file.</Empty>
+        : <div className="sp-rows">{rows.map((row) => <div className="sp-row sp-bases-backup" key={row.id}>
+          <div className="sp-cell"><span className="sp-bases-file"><FileArchive size={18} aria-hidden="true" /></span><div><strong title={row.rawName || row.name} data-no-translate>{row.name}</strong><small>{[row.ownerName || "Unknown Owner", `${row.pieces.toLocaleString()} pieces`].join(", ")}</small></div></div>
+          <span className="hide-s muted sp-small">{mapLabel(row.map)}</span>
+          <span className="hide-s muted sp-small sp-num" title={`${row.placeables.toLocaleString()} placeables`}>{row.items.toLocaleString()} items</span>
+          <div className="right sp-flex"><button type="button" className="sp-btn sm" disabled={busy} aria-label={`Export ${row.name}`} onClick={() => void handleExport(row)}><Download size={15} aria-hidden="true" />{exportingId === row.id ? "Exporting…" : "Download File"}</button>
+            <MenuButton className="sm ghost" text="Actions" label={`Actions for ${row.name}`} items={[{ label: "Rename or Move", note: "Name, owner and map", icon: Pencil, disabled: busy, run: () => startEdit(row) }, "-", { label: "Delete Backup", icon: Trash2, danger: true, disabled: busy, run: () => void handleDelete(row) }]} /></div>
+        </div>)}</div>}
+    </section>}
+    {uploading && <Dialog title="Upload Base File" width={480} onClose={() => { if (!importing) setUploading(false); }}
+      footer={<><button type="button" className="sp-btn ghost" disabled={importing} onClick={() => setUploading(false)}>Cancel</button><button type="button" className="sp-btn primary" disabled={!importFile || !importTarget || busy} onClick={() => void handleImport()}><Upload size={16} aria-hidden="true" />{importing ? "Importing..." : "Import"}</button></>}>
+      <label className="sp-bases-drop"><FileUp size={26} aria-hidden="true" /><strong>{importFile ? importFile.name : "Choose a Base File"}</strong><small>A base backup file, ending in .json</small>
+        <input key={fileInputKey} className="sr-only" type="file" accept=".json,application/json" disabled={busy} aria-label="Base backup file" onChange={(event) => setImportFile(event.target.files?.[0] || null)} /></label>
+      <div className="base-backup-target">
+        {target ? <p className="base-backup-target-chosen">
+          <span>Importing to <strong>{target.name}</strong>{target.online ? " (online)" : ""}</span>
+          <button type="button" disabled={busy} onClick={() => setTarget(null)}>Change</button>
+        </p> : <PlayerPicker label="Search for the receiving player" chooseLabel={(name) => `Import to ${name}`}
+          disabled={busy} onChoose={setTarget} onFailure={searchFailed} />}
+      </div>
+      <p className="muted sp-small">The backup goes to this player, who places it with the in-game base backup tool.</p>
+      {resultPanel}
+    </Dialog>}
+    {editing && <Dialog title="Edit Base Backup" width={520} onClose={() => { if (!saving) cancelEdit(); }}>{resultPanel}{editPanel}</Dialog>}
+  </>;
 }

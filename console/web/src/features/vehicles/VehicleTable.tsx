@@ -70,7 +70,7 @@ type VehicleTableProps = {
   onCancelQueuedDelete?: (vehicle: VehicleRow) => void;
 };
 
-function toNumber(value: unknown): number | null {
+export function toNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === "") return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
@@ -108,7 +108,7 @@ function vehiclePartitionMap(map: unknown) {
   return "";
 }
 
-function vehicleLifecycleLocation(row: VehicleRow) {
+export function vehicleLifecycleLocation(row: VehicleRow) {
   switch (String(row.lifecycle_state || "Default")) {
     case "Travel": return "In Transit";
     case "VehicleBackup": return "Vehicle Backup";
@@ -120,13 +120,13 @@ function vehicleLifecycleLocation(row: VehicleRow) {
 
 // States the server refuses to delete, as tooltips. VehicleRecovery applies
 // only when canDeleteStoredVehicle is off.
-const DELETE_BLOCKED_REASONS: Record<string, string> = {
+export const DELETE_BLOCKED_REASONS: Record<string, string> = {
   Travel: "In Transit — cannot be deleted until it arrives",
   VehicleBackup: "In Vehicle Backup — cannot be deleted until its owner takes it back out",
   VehicleRecovery: "Stored for Recovery — cannot be deleted as an ordinary vehicle"
 };
 
-function formatMapPartition(row: VehicleRow, instanceNames: Map<string, string>) {
+export function formatMapPartition(row: VehicleRow, instanceNames: Map<string, string>) {
   const rawMap = String(row.map || "").trim();
   const lifecycleLocation = vehicleLifecycleLocation(row);
   if (lifecycleLocation) return `${friendlyMapName(rawMap)} · ${lifecycleLocation}`;
@@ -136,13 +136,13 @@ function formatMapPartition(row: VehicleRow, instanceNames: Map<string, string>)
   return `${friendlyMapName(rawMap)} · ${instanceName || `Partition ${partitionId}`}`;
 }
 
-function formatCoords(row: VehicleRow) {
+export function formatCoords(row: VehicleRow) {
   const x = toNumber(row.x);
   const y = toNumber(row.y);
   return x === null || y === null ? "—" : `(${Math.round(x)}, ${Math.round(y)})`;
 }
 
-function mapGridSector(row: VehicleRow): string | null {
+export function mapGridSector(row: VehicleRow): string | null {
   if (!/deepdesert/i.test(String(row.map || ""))) return null;
   const x = toNumber(row.x);
   const y = toNumber(row.y);
@@ -195,7 +195,7 @@ function renderVehicleCell(row: Record<string, unknown>, column: string, instanc
   return value === null || value === undefined || value === "" ? "—" : String(value);
 }
 
-function splitComponentName(name: string): { base: string; position: string | null } {
+export function splitComponentName(name: string): { base: string; position: string | null } {
   const match = /^(.*\S)\s+\((Front|Back|Center) (Left|Right|Center)\)$/.exec(name || "");
   return match ? { base: match[1], position: `${match[2]} ${match[3]}` } : { base: name, position: null };
 }
@@ -219,6 +219,27 @@ function renderComponent(module: VehicleModule, index: number, vehicleId: string
   );
 }
 
+/** Names of the map instances the listed vehicles are on, keyed "map:partition". */
+export function useVehicleInstanceNames(rows: VehicleRow[]) {
+  const [instanceNames, setInstanceNames] = useState<Map<string, string>>(new Map());
+  const partitionMapsKey = [...new Set(rows.map((row) => vehiclePartitionMap(row.map)).filter(Boolean))].sort().join(",");
+  useEffect(() => {
+    const maps = partitionMapsKey ? partitionMapsKey.split(",") : [];
+    if (!maps.length) return undefined;
+    const cached = cachedInstanceNames(maps);
+    if (cached) {
+      setInstanceNames(cached);
+      return undefined;
+    }
+    let cancelled = false;
+    void resolveInstanceNames(maps).then((resolved) => {
+      if (!cancelled && resolved) setInstanceNames(resolved);
+    });
+    return () => { cancelled = true; };
+  }, [partitionMapsKey]);
+  return instanceNames;
+}
+
 export function VehicleTable({
   rows, context = "global", showAccessColumns = false, showOwnerColumn = false, emptyMessage = "No vehicles have been found yet.", sortColumn, sortDirection, onSort,
   canEditPermissions = false, onPermissionsSaved, focusVehicleId, focusNonce, confirmAction,
@@ -230,11 +251,10 @@ export function VehicleTable({
   // renderExpandedRow so the modal is rendered outside the table -- inside it
   // the dialog would live in a <td>.
   const [storageFor, setStorageFor] = useState<VehicleRow | null>(null);
-  const [instanceNames, setInstanceNames] = useState<Map<string, string>>(new Map());
+  const instanceNames = useVehicleInstanceNames(rows);
   const expandedContentRef = useRef<HTMLDivElement>(null);
   const satisfiedFocusNonceRef = useRef<number | undefined>(undefined);
   const columns = context === "player" ? (showAccessColumns ? PLAYER_ACCESS_COLUMNS : showOwnerColumn ? PLAYER_OWNER_COLUMNS : PLAYER_COLUMNS) : GLOBAL_COLUMNS;
-  const partitionMapsKey = [...new Set(rows.map((row) => vehiclePartitionMap(row.map)).filter(Boolean))].sort().join(",");
 
   useEffect(() => {
     if (expandedId && !rows.some((row) => String(row.id) === expandedId)) {
@@ -286,21 +306,6 @@ export function VehicleTable({
     // the top of the page already -- same "already in view" outcome.
     if (expandedId) expandedContentRef.current?.focus({ preventScroll: true });
   }, [expandedId]);
-
-  useEffect(() => {
-    const maps = partitionMapsKey ? partitionMapsKey.split(",") : [];
-    if (!maps.length) return undefined;
-    const cached = cachedInstanceNames(maps);
-    if (cached) {
-      setInstanceNames(cached);
-      return undefined;
-    }
-    let cancelled = false;
-    void resolveInstanceNames(maps).then((resolved) => {
-      if (!cancelled && resolved) setInstanceNames(resolved);
-    });
-    return () => { cancelled = true; };
-  }, [partitionMapsKey]);
 
   function toggleExpanded(id: string) {
     // A different vehicle's expansion should never inherit the previous one's

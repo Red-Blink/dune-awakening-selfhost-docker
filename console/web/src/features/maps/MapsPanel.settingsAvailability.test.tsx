@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mapsApi } from "../../api/maps";
-import { MapsPanel } from "./MapsPanel";
+import { ChoamTerminalsEditor, MapsPanel, SpicefieldsEditor } from "./MapsPanel";
+import { modifierTopic, openAllModifiers, openGroup } from "./mapsTestHelpers";
 
 vi.mock("../../api/maps", () => ({
   mapsApi: new Proxy({} as Record<string, unknown>, {
@@ -57,18 +58,12 @@ vi.mock("../../lib/usePendingRefills", () => ({
   childAccessPieceCountForPartition: () => 0
 }));
 
-// The Maps page remembers its tab and open groups per viewer; every test
-// starts on the Overview tab with all map groups open.
+// Unsaved run modes survive leaving the page; every test starts without any.
 function resetMapsPageStorage() {
-  localStorage.removeItem("arrakis.mapsTab");
   sessionStorage.removeItem("arrakis.mapsModeDrafts");
-  localStorage.setItem("arrakis.mapsOpenGroups", JSON.stringify(["core", "worlds", "hubs", "dungeons", "story", "dlc", "ecolab", "overland", "events"]));
 }
 
-async function openModifiersTab() {
-  fireEvent.click(await screen.findByRole("tab", { name: "Modifiers" }));
-  await screen.findByLabelText("Applies To");
-}
+const openModifiersTab = openAllModifiers;
 
 function appliesTo() {
   return screen.getByLabelText("Applies To");
@@ -124,6 +119,63 @@ function deferUserGame(api: Record<string, ReturnType<typeof vi.fn>>) {
   };
 }
 
+describe("MapsPanel loading states", () => {
+  it("ends the initial wait on failure and distinguishes a successful empty retry", async () => {
+    const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
+    api.status.mockRejectedValueOnce(new Error("Map service offline"));
+    api.memory.mockRejectedValueOnce(new Error("Memory service offline"));
+    renderMapsPanel();
+    expect(screen.getByText("Loading Maps")).toBeVisible();
+    expect(await screen.findByText("Map list could not be loaded.")).toBeVisible();
+    expect(screen.queryByText("Loading Maps")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("No Maps Found")).toBeVisible();
+    expect(screen.queryByText("Map list could not be loaded.")).toBeNull();
+  });
+
+  it("keeps loaded worlds visible during a manual refresh", async () => {
+    const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
+    api.status.mockResolvedValueOnce({ maps: { stdout: JSON.stringify({ maps: [
+      { map: "Survival_1", status: "Ready", mode: "Core Map", partitionId: "1" }
+    ] }) } }).mockImplementationOnce(() => new Promise(() => {}));
+    renderMapsPanel();
+    const world = await screen.findByRole("button", { name: "Open Hagga Basin" });
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(screen.getByRole("button", { name: "Refreshing..." })).toBeDisabled();
+    expect(screen.queryByText("Loading Maps")).toBeNull();
+    expect(world).toBeVisible();
+  });
+
+  it("distinguishes initial tool loads from failed reads", () => {
+    const onRetry = vi.fn();
+    const spice = { rows: [], allRows: [], loaded: false, filter: "", result: null, onFilterChange: vi.fn(), onRefresh: onRetry };
+    const view = render(<SpicefieldsEditor {...spice} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Loading Active Spice Fields");
+    view.rerender(<SpicefieldsEditor {...spice} loadFailed />);
+    expect(screen.getByRole("status")).toHaveTextContent("Spice Fields could not be refreshed");
+    const choam = { overview: null, savingKey: "", result: null, onRetry, onInstall: vi.fn(), onRemove: vi.fn(), onSavePosition: vi.fn(), onResetPosition: vi.fn() };
+    view.rerender(<ChoamTerminalsEditor {...choam} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Loading CHOAM Terminals");
+    view.rerender(<ChoamTerminalsEditor {...choam} loadFailed />);
+    expect(screen.getByRole("status")).toHaveTextContent("CHOAM terminals could not be refreshed");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it("offers a retry instead of waiting indefinitely when modifier settings fail", async () => {
+    const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
+    api.userSettingsSchema.mockRejectedValueOnce(new Error("Settings offline"));
+    renderMapsPanel();
+    fireEvent.click(screen.getByRole("button", { name: "Modifiers for All Maps" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Modifiers for All Maps" }));
+    expect(await dialog.findByText(/Modifier settings could not be loaded/)).toBeVisible();
+    expect(dialog.queryByText("Loading Modifier Settings")).toBeNull();
+    fireEvent.click(dialog.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(api.userSettingsSchema).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(dialog.queryByText(/Modifier settings could not be loaded/)).toBeNull());
+  });
+});
+
 describe("MapsPanel modifier availability", () => {
   it("exposes both staking cooldowns and allows clearing a saved duration", async () => {
     const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
@@ -138,7 +190,7 @@ describe("MapsPanel modifier availability", () => {
     await openModifiersTab();
     // Global is the starting target; no Target pick is needed.
     expect(appliesTo()).toHaveValue("__global__::");
-    expect(screen.getByRole("heading", { name: "Building, Bases & Taxes" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Building, Bases & Taxes", hidden: true })).toBeInTheDocument();
     const horizontal = await screen.findByLabelText("Horizontal Staking Unit Cooldown (Seconds)");
     await waitFor(() => expect(horizontal).toHaveValue(1));
     expect(screen.getByLabelText("Vertical Staking Unit Cooldown (Seconds)")).toHaveValue(1);
@@ -146,10 +198,10 @@ describe("MapsPanel modifier availability", () => {
     expect(horizontal).toHaveAttribute("max", "604800");
     fireEvent.change(horizontal, { target: { value: "0" } });
     expect(screen.getByText(/supported value within the displayed range/i)).toBeVisible();
-    expect(screen.getByRole("button", { name: "Save UserGame" })).toBeDisabled();
+    expect(screen.getByTitle("Save UserGame")).toBeDisabled();
     fireEvent.change(horizontal, { target: { value: "" } });
     expect(screen.queryByText(/supported value within the displayed range/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save UserGame" })).toBeEnabled();
+    expect(screen.getByTitle("Save UserGame")).toBeEnabled();
     expect(horizontal).toHaveAttribute("placeholder", "Use inherited or game defaults");
     // Empty means inherited: the slider has no handle and says so.
     const slider = screen.getByRole("slider", { name: "Horizontal Staking Unit Cooldown (Seconds) slider" });
@@ -197,7 +249,8 @@ describe("MapsPanel modifier availability", () => {
     });
 
     renderMapsPanel();
-    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await openGroup("Story");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
 
     expect(screen.getByText(/completed instance is retired/i)).toBeVisible();
     // The mode is chosen in the table; this map only offers Dynamic and Disabled.
@@ -215,7 +268,8 @@ describe("MapsPanel modifier availability", () => {
     api.despawn.mockResolvedValue({ task: { id: "task-1", status: "succeeded" } });
 
     renderMapsPanel();
-    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await openGroup("Overland Sites");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     fireEvent.click(await screen.findByRole("button", { name: "Force Despawn" }));
 
     await waitFor(() => expect(api.despawn).toHaveBeenCalledWith("CB_Overland_S_08", "DESPAWN MAP"));
@@ -251,7 +305,7 @@ describe("MapsPanel modifier availability", () => {
 
     await openModifiersTab();
 
-    expect(screen.getByRole("heading", { name: "Resources, Spice & Loot" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Resources, Spice & Loot", hidden: true })).toBeInTheDocument();
     expect(screen.getByDisplayValue("2.0")).toBeVisible();
     expect(api.status).toHaveBeenCalledTimes(1);
   });
@@ -287,7 +341,7 @@ describe("MapsPanel modifier availability", () => {
     expect(screen.queryByLabelText("Sub-fief Limit")).not.toBeInTheDocument();
     fireEvent.click(override);
     expect(await screen.findByLabelText("Sub-fief Limit")).toHaveValue(7);
-    fireEvent.click(screen.getByRole("button", { name: "Save Custom Settings" }));
+    fireEvent.click(screen.getByTitle("Save Custom Settings"));
     await waitFor(() => expect(api.saveUserSettings).toHaveBeenCalledWith(expect.objectContaining({
       values: { override_fiefdom_map_limits: "True", fiefdom_limit: "7" }
     })));
@@ -342,22 +396,24 @@ describe("MapsPanel modifier availability", () => {
     const gatheringAmount = screen.getByDisplayValue("2.000000");
     expect(gatheringAmount).toHaveAttribute("min", "0.1");
     expect(gatheringAmount).toHaveAttribute("max", "10");
-    expect(screen.getByText("Allowed: 0.1–10")).toBeVisible();
+    // The range appears once the value is edited.
+    expect(screen.getByText("Allowed: 0.1–10")).toBeInTheDocument();
     fireEvent.change(gatheringAmount, { target: { value: "10.1" } });
+    expect(screen.getByText("Allowed: 0.1–10")).toBeVisible();
     expect(screen.getByText(/supported value within the displayed range/i)).toBeVisible();
-    expect(screen.getByRole("button", { name: "Save Custom Settings" })).toBeDisabled();
+    expect(screen.getByTitle("Save Custom Settings")).toBeDisabled();
 
     fireEvent.change(gatheringAmount, { target: { value: "10" } });
     expect(screen.queryByText(/supported value within the displayed range/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save Custom Settings" })).toBeEnabled();
+    expect(screen.getByTitle("Save Custom Settings")).toBeEnabled();
 
     const buildingLimit = screen.getByLabelText("Building Piece Limit Multiplier");
     expect(buildingLimit).toHaveAttribute("min", "0.1");
     expect(buildingLimit).not.toHaveAttribute("max");
-    expect(screen.getByText("Recommended: 0.1–10")).toBeVisible();
+    expect(screen.getByText("Recommended: 0.1–10")).toBeInTheDocument();
     fireEvent.change(buildingLimit, { target: { value: "20" } });
     expect(screen.getByText(/above Funcom's recommended range/i)).toBeVisible();
-    expect(screen.getByRole("button", { name: "Save Custom Settings" })).toBeEnabled();
+    expect(screen.getByTitle("Save Custom Settings")).toBeEnabled();
 
     const backupCooldown = screen.getByLabelText("Base Reconstruction Cooldown (Hours)");
     expect(backupCooldown).toHaveAttribute("min", "0.2");
@@ -388,10 +444,10 @@ describe("MapsPanel modifier availability", () => {
     expect(within(worms).getByText("UserEngine.ini · UserGame.ini")).toBeVisible();
     expect(within(worms).getByText("How fast a sandworm closes in.")).toBeVisible();
 
-    fireEvent.click(screen.getByRole("button", { name: "List view" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show Setting Keys" }));
     expect(within(worms).getByText("Hunt Speed")).toBeVisible();
     expect(within(worms).getByText("How fast a sandworm closes in.")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Grid view" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show Sliders" }));
 
     // Search matches the description too, across files.
     fireEvent.change(screen.getByLabelText("Search Modifiers"), { target: { value: "closes in" } });
@@ -400,16 +456,15 @@ describe("MapsPanel modifier availability", () => {
     expect(screen.queryByText("Global XP Multiplier")).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Search Modifiers"), { target: { value: "" } });
 
-    fireEvent.click(screen.getByRole("button", { name: "Changed From Default" }));
+    modifierTopic(/^Changed/);
     expect(screen.getByText("Global XP Multiplier")).toBeVisible();
     expect(screen.queryByText("Hunt Speed")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Needs Client Config" }));
+    modifierTopic("Needs Client Config");
     expect(screen.getByText("Hunt Speed")).toBeVisible();
     expect(screen.queryByText("Global XP Multiplier")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    modifierTopic(/^All Modifiers/);
 
-    const topics = screen.getByRole("navigation", { name: "Modifier topics" });
-    fireEvent.click(within(topics).getByRole("button", { name: /Progression, Landsraad & Social/ }));
+    modifierTopic(/^Progression/);
     expect(screen.getByText("Global XP Multiplier")).toBeVisible();
     expect(screen.queryByText("Hunt Speed")).not.toBeInTheDocument();
 
@@ -439,14 +494,14 @@ describe("MapsPanel modifier availability", () => {
     renderMapsPanel();
     await openModifiersTab();
 
-    const resources = (await screen.findByRole("heading", { name: "Resources, Spice & Loot" })).closest("section")!;
+    const resources = (await screen.findByRole("heading", { name: "Resources, Spice & Loot", hidden: true })).closest("section")!;
     expect(await within(resources).findByDisplayValue("9.000000")).toBeVisible();
     expect(within(resources).getByText(/Patch 1\.5 removed the old per-map and per-size active-field caps/)).toBeVisible();
     await waitFor(() => expect(api.userGame).toHaveBeenCalledWith("__global__", undefined));
 
     fireEvent.change(screen.getByDisplayValue("9.000000"), { target: { value: "" } });
     expect(screen.getByText(/supported value within the displayed range/i)).toBeVisible();
-    expect(screen.getByRole("button", { name: "Save Spice Fields" })).toBeDisabled();
+    expect(screen.getByTitle("Save Spice Fields")).toBeDisabled();
 
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "3.000000" } });
     expect(screen.queryByText(/supported value within the displayed range/i)).not.toBeInTheDocument();
@@ -457,16 +512,17 @@ describe("MapsPanel modifier availability", () => {
     expect(screen.queryByRole("region", { name: "Unsaved modifier changes" })).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByDisplayValue("9.000000"), { target: { value: "3.000000" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save Spice Fields" }));
+    fireEvent.click(screen.getByTitle("Save Spice Fields"));
     await waitFor(() => expect(api.saveUserSettings).toHaveBeenCalledWith(
       expect.objectContaining({ scope: "global", map: "Survival_1", values: { spice_manager_tick_rate_seconds: "3.000000" } })
     ));
 
-    // The live table keeps its own tab and points back to the settings.
-    fireEvent.click(screen.getByRole("tab", { name: "Active Spice Fields" }));
+    // The live table has its own dialog and points back to the settings.
+    fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+    fireEvent.click(screen.getByRole("button", { name: "Active Spice Fields" }));
     await waitFor(() => expect(document.querySelector(".spicefields-table")).not.toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: "Open Resources, Spice & Loot" }));
-    expect(screen.getByRole("heading", { name: "Resources, Spice & Loot" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Open Resources" }));
+    expect(screen.getByRole("tab", { name: "Resources" })).toHaveAttribute("aria-selected", "true");
   });
 
   // Mirrors the live confirmation from issue #996's Test 2 (a Deep Desert
@@ -490,7 +546,7 @@ describe("MapsPanel modifier availability", () => {
     await waitFor(() => expect(api.userGame).toHaveBeenCalledWith("DeepDesert_1", "8"));
 
     fireEvent.change(screen.getByDisplayValue("111.000000"), { target: { value: "222.000000" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save Spice Fields" }));
+    fireEvent.click(screen.getByTitle("Save Spice Fields"));
     await waitFor(() => expect(api.saveUserSettings).toHaveBeenCalledWith(
       expect.objectContaining({ scope: "partition", map: "DeepDesert_1", partitionId: "8", values: { spice_prime_rate_seconds: "222.000000" } })
     ));
@@ -564,7 +620,7 @@ describe("MapsPanel modifier availability", () => {
 
     // And it is genuinely ready, not just showing the right number: Save works.
     fireEvent.change(screen.getByDisplayValue("909.000000"), { target: { value: "950.000000" } });
-    expect(screen.getByRole("button", { name: "Save Spice Fields" })).toBeEnabled();
+    expect(screen.getByTitle("Save Spice Fields")).toBeEnabled();
   });
 
   it("keeps an unsaved UserEngine edit when UserGame is saved, and holds Save until a new target has loaded", async () => {
@@ -581,21 +637,21 @@ describe("MapsPanel modifier availability", () => {
     await openModifiersTab();
     fireEvent.change(await screen.findByLabelText("Fuel Burning Multiplier"), { target: { value: "2.5" } });
     fireEvent.change(screen.getByLabelText("Hunt Speed"), { target: { value: "3" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save UserGame" }));
+    fireEvent.click(screen.getByTitle("Save UserGame"));
     await waitFor(() => expect(api.saveUserSettings).toHaveBeenCalledWith(expect.objectContaining({ scope: "global", values: { sandworm_hunt_speed: "3" } })));
     // The task refresh reloads UserGame but leaves the dirty UserEngine draft.
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Save UserGame" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTitle("Save UserGame")).not.toBeInTheDocument());
     expect(screen.getByLabelText("Fuel Burning Multiplier")).toHaveValue(2.5);
-    expect(screen.getByRole("button", { name: "Save UserEngine" })).toBeEnabled();
+    expect(screen.getByTitle("Save UserEngine")).toBeEnabled();
 
     // A target whose values never arrive: the discarded edit is gone and
     // nothing can be saved to the new target until its values load.
     fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
     api.userSettingsValues.mockImplementation(() => new Promise(() => {}));
     fireEvent.change(appliesTo(), { target: { value: "DeepDesert_1::8" } });
-    expect(await screen.findByText(/Loading modifier values for/)).toBeVisible();
+    expect(await screen.findByText(/Loading Modifier Values for/)).toBeVisible();
     fireEvent.change(screen.getByLabelText("Fuel Burning Multiplier"), { target: { value: "4" } });
-    expect(screen.getByRole("button", { name: "Save UserEngine" })).toBeDisabled();
+    expect(screen.getByTitle("Save UserEngine")).toBeDisabled();
     api.userSettingsValues.mockResolvedValue({ stdout: "" });
   });
 
@@ -615,33 +671,33 @@ describe("MapsPanel modifier availability", () => {
     renderMapsPanel(undefined, waitForTask);
     await openModifiersTab();
     fireEvent.change(await screen.findByLabelText("Hunt Speed"), { target: { value: "3" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save UserGame" }));
+    fireEvent.click(screen.getByTitle("Save UserGame"));
     await waitFor(() => expect(waitForTask).toHaveBeenCalled());
 
     // An edit to another file while the save runs survives the refresh at its end.
     fireEvent.change(screen.getByLabelText("Fuel Burning Multiplier"), { target: { value: "2.5" } });
-    expect(screen.getByRole("button", { name: "Save UserEngine" })).toBeDisabled();
+    expect(screen.getByTitle("Save UserEngine")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Discard Changes" })).toBeDisabled();
     finishTask();
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Save UserGame" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTitle("Save UserGame")).not.toBeInTheDocument());
     expect(screen.getByLabelText("Fuel Burning Multiplier")).toHaveValue(2.5);
-    expect(screen.getByRole("button", { name: "Save UserEngine" })).toBeEnabled();
+    expect(screen.getByTitle("Save UserEngine")).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
 
     // Another target picked while a save runs keeps its own values, and Save
     // is not held back once the task ends.
     fireEvent.change(screen.getByLabelText("Hunt Speed"), { target: { value: "4" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save UserGame" }));
+    fireEvent.click(screen.getByTitle("Save UserGame"));
     await waitFor(() => expect(waitForTask).toHaveBeenCalledTimes(2));
     fireEvent.change(appliesTo(), { target: { value: "DeepDesert_1::8" } });
     expect(await screen.findByDisplayValue("8.0")).toBeVisible();
-    await waitFor(() => expect(screen.queryByText(/Loading modifier values for/)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(/Loading Modifier Values for/)).not.toBeInTheDocument());
     finishTask();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    await waitFor(() => expect(screen.queryByText(/Loading modifier values for/)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(/Loading Modifier Values for/)).not.toBeInTheDocument());
     expect(screen.getByLabelText("Hunt Speed")).toHaveValue(8);
     fireEvent.change(screen.getByLabelText("Hunt Speed"), { target: { value: "9" } });
-    expect(screen.getByRole("button", { name: "Save UserGame" })).toBeEnabled();
+    expect(screen.getByTitle("Save UserGame")).toBeEnabled();
   });
 
   it("keeps an edit to the same file made while that file is being saved", async () => {
@@ -659,7 +715,7 @@ describe("MapsPanel modifier availability", () => {
     renderMapsPanel(undefined, waitForTask);
     await openModifiersTab();
     fireEvent.change(await screen.findByLabelText("Hunt Speed"), { target: { value: "3" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save UserGame" }));
+    fireEvent.click(screen.getByTitle("Save UserGame"));
     await waitFor(() => expect(waitForTask).toHaveBeenCalled());
     await waitFor(() => expect(api.saveUserSettings).toHaveBeenCalledWith(expect.objectContaining({ values: { sandworm_hunt_speed: "3" } })));
 
@@ -671,7 +727,7 @@ describe("MapsPanel modifier availability", () => {
     await waitFor(() => expect(screen.getByLabelText("Hunt Speed")).toHaveValue(3));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(screen.getByLabelText("Max Worms")).toHaveValue(7);
-    expect(screen.getByRole("region", { name: "Unsaved modifier changes" })).toHaveTextContent("UserGame (1)");
+    expect(screen.getByRole("region", { name: "Unsaved modifier changes" })).toHaveTextContent("1 Unsaved Change");
   });
 
   it("keeps edits made during UserEngine and Custom Settings saves, and locks Save and Discard while a save runs", async () => {
@@ -695,19 +751,19 @@ describe("MapsPanel modifier availability", () => {
 
     // UserEngine: Mining edited while Fuel is saved survives.
     fireEvent.change(screen.getByLabelText("Fuel Burning Multiplier"), { target: { value: "2" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save UserEngine" }));
+    fireEvent.click(screen.getByTitle("Save UserEngine"));
     await waitFor(() => expect(waitForTask).toHaveBeenCalledTimes(1));
     api.userEngine.mockResolvedValue({ stdout: "fuel_burning_multiplier\t2\nmining_output_multiplier\t1.0\n" });
     fireEvent.change(screen.getByLabelText("Mining Output Multiplier"), { target: { value: "5" } });
     finishTask();
-    await waitFor(() => expect(screen.getByRole("region", { name: "Unsaved modifier changes" })).toHaveTextContent("UserEngine (1)"));
+    await waitFor(() => expect(screen.getByRole("region", { name: "Unsaved modifier changes" })).toHaveTextContent("1 Unsaved Change"));
     expect(screen.getByLabelText("Fuel Burning Multiplier")).toHaveValue(2);
     expect(screen.getByLabelText("Mining Output Multiplier")).toHaveValue(5);
     fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
 
     // Custom Settings: Combat XP edited while Global XP is saved survives.
     fireEvent.change(screen.getByLabelText("Global XP Multiplier"), { target: { value: "3" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save Custom Settings" }));
+    fireEvent.click(screen.getByTitle("Save Custom Settings"));
     await waitFor(() => expect(waitForTask).toHaveBeenCalledTimes(2));
     api.userSettingsValues.mockResolvedValue({ stdout: "global_xp_multiplier\t3.000000\ncombat_xp\t1.000000\n" });
     fireEvent.change(screen.getByLabelText("Combat XP"), { target: { value: "6" } });
@@ -719,14 +775,14 @@ describe("MapsPanel modifier availability", () => {
     // While a save runs, its Save button and Discard Changes are locked, so a
     // second click neither saves the same diff again nor discards mid-save.
     fireEvent.change(screen.getByLabelText("Combat XP"), { target: { value: "4" } });
-    const saveCustom = screen.getByRole("button", { name: "Save Custom Settings" });
+    const saveCustom = screen.getByTitle("Save Custom Settings");
     fireEvent.click(saveCustom);
     fireEvent.click(saveCustom);
     await waitFor(() => expect(waitForTask).toHaveBeenCalledTimes(3));
     const savesBefore = api.saveUserSettings.mock.calls.length;
-    expect(screen.getByRole("button", { name: "Save Custom Settings" })).toBeDisabled();
+    expect(screen.getByTitle("Save Custom Settings")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Discard Changes" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Save Custom Settings" }));
+    fireEvent.click(screen.getByTitle("Save Custom Settings"));
     expect(api.saveUserSettings.mock.calls.length).toBe(savesBefore);
     api.userSettingsValues.mockResolvedValue({ stdout: "global_xp_multiplier\t3.000000\ncombat_xp\t4.000000\n" });
     finishTask();
@@ -762,7 +818,7 @@ describe("MapsPanel modifier availability", () => {
     // Moving the slider fills the number field, typing moves the slider.
     fireEvent.change(xpSlider, { target: { value: "6.5" } });
     expect(xp).toHaveValue(6.5);
-    expect(screen.getByRole("button", { name: "Save Custom Settings" })).toBeEnabled();
+    expect(screen.getByTitle("Save Custom Settings")).toBeEnabled();
     fireEvent.change(xp, { target: { value: "2" } });
     expect(xpSlider).toHaveValue("2");
 
@@ -808,23 +864,6 @@ describe("MapsPanel modifier availability", () => {
     // A rate per second is not a duration.
     expect(screen.getByLabelText("Walking Threat Per Sec")).toHaveValue(100);
     expect(document.querySelectorAll(".setting-duration")).toHaveLength(1);
-  });
-
-  it("keeps the topic list below the sticky Applies To bar, whatever its height", async () => {
-    const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
-    api.status.mockResolvedValue({ maps: { stdout: "" }, services: { stdout: "" }, readiness: { stdout: "" } });
-    api.userSettingsSchema.mockResolvedValue({ engine: [], mapEngine: [], partitionEngine: [], partition: [], game: [], serverCustom: [] });
-    const offsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
-    Object.defineProperty(HTMLElement.prototype, "offsetHeight", { configurable: true, get() { return (this as HTMLElement).classList.contains("modifier-scope-bar") ? 139 : 0; } });
-    try {
-      renderMapsPanel();
-      await openModifiersTab();
-      const editor = document.querySelector<HTMLElement>(".modifier-editor")!;
-      expect(editor.querySelector(".modifier-scope-bar")).not.toBeNull();
-      expect(editor.style.getPropertyValue("--modifier-scope-height")).toBe("139px");
-    } finally {
-      if (offsetHeight) Object.defineProperty(HTMLElement.prototype, "offsetHeight", offsetHeight);
-    }
   });
 
   it("leaves Spice Field settings out for Overmap and says why", async () => {

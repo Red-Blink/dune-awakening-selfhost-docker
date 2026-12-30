@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { basesApi, type BasePermissionEntry, type BasePermissionRank } from "../../api/bases";
 import { BasePermissionsTab } from "./BasePermissionsTab";
@@ -49,8 +49,23 @@ function renderTab(overrides: Partial<Parameters<typeof BasePermissionsTab>[0]> 
 
 // The Owner is in the hero card, everyone else is in the roster, so waiting on
 // the hero name is the single "the tab has loaded" signal every test needs.
+// The first row is the owner's; everyone else follows by rank.
+function rows() {
+  return [...document.querySelectorAll<HTMLElement>(".sp-access-row")];
+}
+
 function ownerName() {
-  return document.querySelector(".bases-permissions-owner-name");
+  return rows().find((row) => within(row).queryByRole("button", { name: /^Owner$/ }))?.querySelector(".sp-access-name") || null;
+}
+
+function rankButton(who: string) {
+  return within(screen.getByRole("group", { name: `Rank for ${who}` })).getByRole("button");
+}
+
+async function pickRank(who: string, rank: string) {
+  await screen.findByRole("group", { name: `Rank for ${who}` });
+  fireEvent.click(rankButton(who));
+  fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitemradio", { name: new RegExp(`^${rank}`) }));
 }
 
 const DEFAULT_ROSTER = [
@@ -68,26 +83,30 @@ describe("BasePermissionsTab layout", () => {
     mockRoster(DEFAULT_ROSTER);
     renderTab();
 
-    expect(await screen.findByText("DarkShark", { selector: ".bases-permissions-owner-name" })).toBeInTheDocument();
+    expect(await screen.findByText("DarkShark", { selector: ".sp-access-name" })).toBeInTheDocument();
     // The Owner has no rank control and no remove button -- promoting someone
     // else is the only way to change who owns the base.
-    expect(screen.queryByRole("radiogroup", { name: "Rank for DarkShark" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Remove DarkShark" })).not.toBeInTheDocument();
+    expect(rows()[0]).toHaveTextContent("DarkShark");
+    fireEvent.click(rankButton("DarkShark"));
+    expect(screen.getByRole("menuitemradio", { name: /^Co-Owner/ })).toBeDisabled();
+    expect(screen.getByRole("menuitemradio", { name: /^Associate/ })).toBeDisabled();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    expect(screen.getByRole("button", { name: "Remove DarkShark" })).toBeDisabled();
 
-    expect(screen.getAllByRole("radiogroup")).toHaveLength(2);
-    expect(screen.getByRole("radiogroup", { name: "Rank for Yaida" })).toBeInTheDocument();
-    expect(screen.getByRole("radiogroup", { name: "Rank for Stilgar" })).toBeInTheDocument();
+    expect(rows()).toHaveLength(3);
+    expect(screen.getByRole("group", { name: "Rank for Yaida" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Rank for Stilgar" })).toBeInTheDocument();
   });
 
   it("checks exactly the segment matching each player's rank", async () => {
     mockRoster(DEFAULT_ROSTER);
     renderTab();
-    await screen.findByRole("radio", { name: "Co-Owner for Yaida" });
+    await screen.findByRole("group", { name: "Rank for Yaida" });
 
-    expect(screen.getByRole("radio", { name: "Owner for Yaida" })).not.toBeChecked();
-    expect(screen.getByRole("radio", { name: "Co-Owner for Yaida" })).toBeChecked();
-    expect(screen.getByRole("radio", { name: "Associate for Yaida" })).not.toBeChecked();
-    expect(screen.getByRole("radio", { name: "Associate for Stilgar" })).toBeChecked();
+    expect(rankButton("Yaida").textContent).not.toBe("Owner");
+    expect(rankButton("Yaida").textContent).toBe("Co-Owner");
+    expect(rankButton("Yaida").textContent).not.toBe("Associate");
+    expect(rankButton("Stilgar").textContent).toBe("Associate");
   });
 
   // Regression test for the radio `name` attribute. If two rows shared one group
@@ -97,48 +116,43 @@ describe("BasePermissionsTab layout", () => {
     mockRoster(DEFAULT_ROSTER);
     renderTab();
 
-    fireEvent.click(await screen.findByRole("radio", { name: "Associate for Yaida" }));
-    await waitFor(() => expect(screen.getByRole("radio", { name: "Associate for Yaida" })).toBeChecked());
-    expect(screen.getByRole("radio", { name: "Associate for Stilgar" })).toBeChecked();
+    await pickRank("Yaida", "Associate");
+    await waitFor(() => expect(rankButton("Yaida").textContent).toBe("Associate"));
+    expect(rankButton("Stilgar").textContent).toBe("Associate");
   });
 
   it("swaps the hero and the roster on promote, and swaps them back", async () => {
     mockRoster(DEFAULT_ROSTER);
     renderTab();
 
-    fireEvent.click(await screen.findByRole("radio", { name: "Owner for Yaida" }));
+    await pickRank("Yaida", "Owner");
     await waitFor(() => expect(ownerName()).toHaveTextContent("Yaida"));
-    expect(screen.getByRole("radio", { name: "Co-Owner for DarkShark" })).toBeChecked();
+    expect(rankButton("DarkShark").textContent).toBe("Co-Owner");
 
-    fireEvent.click(screen.getByRole("radio", { name: "Owner for DarkShark" }));
+    await pickRank("DarkShark", "Owner");
     await waitFor(() => expect(ownerName()).toHaveTextContent("DarkShark"));
-    expect(screen.getByRole("radio", { name: "Co-Owner for Yaida" })).toBeChecked();
+    expect(rankButton("Yaida").textContent).toBe("Co-Owner");
   });
 
-  it.each([
-    { entries: [entry("4", "DarkShark", 1), entry("29", "Yaida", 2), entry("31", "Stilgar", 3), entry("32", "Chani", 3)], count: "Shared with · 3", meta: "1 co-owner, 2 associates" },
-    { entries: [entry("4", "DarkShark", 1), entry("31", "Stilgar", 3)], count: "Shared with · 1", meta: "1 associate" },
-    { entries: [entry("4", "DarkShark", 1), entry("29", "Yaida", 2), entry("30", "Duncan", 2)], count: "Shared with · 2", meta: "2 co-owners" }
-  ])("summarises the roster as $count / $meta", async ({ entries, count, meta }) => {
-    mockRoster(entries);
+  it("lists the owner first, then co-owners, then associates", async () => {
+    mockRoster([entry("31", "Stilgar", 3), entry("29", "Yaida", 2), entry("32", "Chani", 3), entry("4", "DarkShark", 1)]);
     renderTab();
-    expect(await screen.findByText(count)).toBeInTheDocument();
-    expect(screen.getByText(meta)).toBeInTheDocument();
+    await screen.findByText("DarkShark");
+    expect(rows().map((row) => [row.querySelector(".sp-access-name")?.textContent, within(row).getByRole("group").textContent])).toEqual([["DarkShark", "Owner"], ["Yaida", "Co-Owner"], ["Chani", "Associate"], ["Stilgar", "Associate"]]);
   });
 
   it("renders no breakdown at all when the base is shared with nobody", async () => {
     mockRoster([entry("4", "DarkShark", 1)]);
     renderTab();
-    expect(await screen.findByText("Shared with · 0")).toBeInTheDocument();
-    expect(document.querySelector(".bases-permissions-section-meta")).toBeNull();
-    expect(screen.getByText("This base is not shared with anyone else.")).toBeInTheDocument();
+    expect(await screen.findByText("DarkShark")).toBeInTheDocument();
+    expect(rows()).toHaveLength(1);
   });
 
   it("does not reserve empty banner space on a clean roster", async () => {
     mockRoster(DEFAULT_ROSTER);
     renderTab();
-    await screen.findByText("Shared with · 2");
-    expect(document.querySelector(".bases-permissions-banner-slot")).toBeNull();
+    await screen.findByRole("group", { name: "Rank for Stilgar" });
+    expect(document.querySelector(".sp-access > .sp-note, .sp-access-save")).toBeNull();
   });
 
   it("clears the player search after adding a result", async () => {
@@ -155,7 +169,7 @@ describe("BasePermissionsTab layout", () => {
 
     await waitFor(() => expect(search).toHaveValue(""));
     expect(screen.queryByRole("button", { name: "Add Chani" })).not.toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Associate for Chani" })).toBeChecked();
+    expect(rankButton("Chani").textContent).toBe("Associate");
   });
 });
 
@@ -167,23 +181,21 @@ describe("BasePermissionsTab ranks the editor cannot represent", () => {
     mockRoster([entry("4", "DarkShark", 1), entry("9", "Shadout", 1), entry("31", "Stilgar", 3)]);
     renderTab();
 
-    expect(await screen.findByText("DarkShark", { selector: ".bases-permissions-owner-name" })).toBeInTheDocument();
+    expect(await screen.findByText("DarkShark", { selector: ".sp-access-name" })).toBeInTheDocument();
     // The second rank-1 row is on the roster rather than silently dropped.
-    expect(screen.getByRole("radiogroup", { name: "Rank for Shadout" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Rank for Shadout" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove Shadout" })).toBeEnabled();
-    expect(screen.getByText("Shared with · 2")).toBeInTheDocument();
-    // Not "1 associate" -- a rank-1 row is not an Associate.
-    expect(screen.getByText("1 associate, 1 of another rank")).toBeInTheDocument();
+    expect(rows()).toHaveLength(3);
+    expect(rankButton("Shadout").textContent).toBe("Owner");
   });
 
   it("resolves a duplicate Owner by promoting it", async () => {
     mockRoster([entry("4", "DarkShark", 1), entry("9", "Shadout", 1)]);
     renderTab();
 
-    fireEvent.click(await screen.findByRole("radio", { name: "Owner for Shadout" }));
+    await pickRank("Shadout", "Owner");
     await waitFor(() => expect(ownerName()).toHaveTextContent("Shadout"));
-    expect(screen.getByRole("radio", { name: "Co-Owner for DarkShark" })).toBeChecked();
-    expect(screen.queryByText(/of another rank/)).not.toBeInTheDocument();
+    expect(rankButton("DarkShark").textContent).toBe("Co-Owner");
   });
 
   // listBasePermissions selects par.rank with no filter, and duneDb.js keeps a
@@ -195,11 +207,9 @@ describe("BasePermissionsTab ranks the editor cannot represent", () => {
 
     expect(await screen.findByText("Rank 7")).toBeInTheDocument();
     // No segment claims to represent it.
-    expect(screen.getByRole("radio", { name: "Owner for Stilgar" })).not.toBeChecked();
-    expect(screen.getByRole("radio", { name: "Co-Owner for Stilgar" })).not.toBeChecked();
-    expect(screen.getByRole("radio", { name: "Associate for Stilgar" })).not.toBeChecked();
-    // Counted apart from the associates rather than swelling their tally.
-    expect(screen.getByText("1 co-owner, 1 of another rank")).toBeInTheDocument();
+    expect(rankButton("Stilgar").textContent).not.toBe("Owner");
+    expect(rankButton("Stilgar").textContent).not.toBe("Co-Owner");
+    expect(rankButton("Stilgar").textContent).not.toBe("Associate");
   });
 });
 
@@ -208,15 +218,13 @@ describe("BasePermissionsTab ownerless state", () => {
     mockRoster([entry("29", "Yaida", 2)]);
     renderTab();
 
-    expect(await screen.findByText("No Owner set")).toBeInTheDocument();
-    expect(document.querySelector(".bases-permissions-owner-card")).toHaveClass("bases-permissions-owner-card-empty");
-    expect(screen.getByRole("alert")).toHaveTextContent("This base has no Owner.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("This base has no Owner.");
 
     // Dirty but still unsaveable -- the missing Owner is the blocker, not the
     // absence of edits.
-    fireEvent.click(screen.getByRole("radio", { name: "Associate for Yaida" }));
+    await pickRank("Yaida", "Associate");
     await waitFor(() => expect(screen.getByRole("button", { name: "Revert" })).toBeEnabled());
-    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save Changes" })).toBeDisabled();
   });
 });
 
@@ -237,7 +245,7 @@ describe("BasePermissionsTab unclaimed base", () => {
 
     expect(await screen.findByText(UNCLAIMED)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Transfer to Server" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Save Changes" })).not.toBeInTheDocument();
     // The generic "set an Owner" prompt would describe an action that cannot be
     // completed here, so the reason that can be acted on stands alone.
     expect(screen.queryByText(/This base has no Owner/)).not.toBeInTheDocument();
@@ -248,7 +256,7 @@ describe("BasePermissionsTab unclaimed base", () => {
     renderTab();
 
     await screen.findByText(UNCLAIMED);
-    expect(screen.getByRole("radio", { name: "Associate for Yaida" })).toBeDisabled();
+    expect(rankButton("Yaida")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Remove Yaida" })).toBeDisabled();
   });
 
@@ -258,8 +266,8 @@ describe("BasePermissionsTab unclaimed base", () => {
     mockRoster(DEFAULT_ROSTER);
     renderTab();
 
-    await screen.findByText("DarkShark", { selector: ".bases-permissions-owner-name" });
-    expect(screen.getByRole("radio", { name: "Associate for Yaida" })).toBeEnabled();
+    await screen.findByText("DarkShark", { selector: ".sp-access-name" });
+    expect(rankButton("Yaida")).toBeEnabled();
     expect(screen.getByRole("button", { name: "Remove Yaida" })).toBeEnabled();
   });
 });
@@ -272,7 +280,7 @@ describe("BasePermissionsTab system custodian", () => {
     );
     renderTab();
 
-    await screen.findByText("Server", { selector: ".bases-permissions-owner-name" });
+    await screen.findByText("Server", { selector: ".sp-access-name" });
     expect(ownerName()?.querySelector(".bases-permissions-system-label")).not.toBeNull();
     expect(screen.getByRole("button", { name: "Owned by Server" })).toBeDisabled();
   });
@@ -284,9 +292,9 @@ describe("BasePermissionsTab system custodian", () => {
     );
     renderTab();
 
-    await screen.findByText("DarkShark", { selector: ".bases-permissions-owner-name" });
+    await screen.findByText("DarkShark", { selector: ".sp-access-name" });
     expect(ownerName()?.querySelector(".bases-permissions-system-label")).toBeNull();
-    expect(document.querySelector(".bases-permissions-row .bases-permissions-system-label")).not.toBeNull();
+    expect(document.querySelector(".sp-access-row:not(:first-child) .bases-permissions-system-label")).not.toBeNull();
     expect(screen.getByRole("button", { name: "Transfer to Server" })).toBeEnabled();
   });
 
@@ -300,7 +308,7 @@ describe("BasePermissionsTab system custodian", () => {
     renderTab();
 
     const reason = await screen.findByText("No supported system custodian was found.");
-    expect(document.querySelector(".bases-permissions-owner-card")).toContainElement(reason);
+    expect(reason.closest("details")).toContainElement(screen.getByRole("button", { name: "Transfer to Custodian" }));
     expect(screen.getByRole("button", { name: "Transfer to Custodian" })).toBeDisabled();
   });
 
@@ -311,14 +319,14 @@ describe("BasePermissionsTab system custodian", () => {
     );
     renderTab();
 
-    fireEvent.click(await screen.findByRole("radio", { name: "Owner for Yaida" }));
+    await pickRank("Yaida", "Owner");
 
     await waitFor(() => expect(ownerName()).toHaveTextContent("Yaida"));
     expect(screen.queryByText("Server")).not.toBeInTheDocument();
-    expect(screen.getByText("Shared with · 0")).toBeInTheDocument();
+    expect(rows()).toHaveLength(1);
   });
 
-  it("removes the custodian from the roster, rather than demoting it, when a new player is added directly as Owner", async () => {
+  it("removes the custodian from the roster, rather than demoting it, when a new player is added and made Owner", async () => {
     mockRoster(
       [entry("900000201", "Server", 1), entry("29", "Yaida", 3)],
       { available: true, playerId: "900000201", name: "Server" }
@@ -328,15 +336,15 @@ describe("BasePermissionsTab system custodian", () => {
     } as never);
     renderTab();
 
-    await screen.findByText("Yaida", { selector: ".bases-permissions-name" });
-    fireEvent.change(screen.getByLabelText("Add as"), { target: { value: "1" } });
+    await screen.findByText("Yaida", { selector: ".sp-access-name" });
     fireEvent.change(screen.getByPlaceholderText("Search a player to add"), { target: { value: "Chani" } });
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
     fireEvent.click(await screen.findByRole("button", { name: "Add Chani" }));
+    await pickRank("Chani", "Owner");
 
     await waitFor(() => expect(ownerName()).toHaveTextContent("Chani"));
     expect(screen.queryByText("Server")).not.toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Associate for Yaida" })).toBeChecked();
+    expect(rankButton("Yaida").textContent).toBe("Associate");
   });
 });
 
@@ -348,7 +356,7 @@ describe("BasePermissionsTab entry warnings", () => {
     renderTab();
 
     const warning = await screen.findByLabelText("Ignored by the game");
-    expect(document.querySelector(".bases-permissions-owner-card")).toContainElement(warning);
+    expect(rows()[0]).toContainElement(warning);
   });
 });
 
@@ -359,12 +367,12 @@ describe("BasePermissionsTab saving", () => {
     vi.mocked(basesApi.setPermissions).mockReturnValue(new Promise(() => {}) as never);
     renderTab();
 
-    fireEvent.click(await screen.findByRole("radio", { name: "Associate for Yaida" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled());
-    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await pickRank("Yaida", "Associate");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save Changes" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 
     await waitFor(() => expect(screen.getByRole("button", { name: "Saving…" })).toBeInTheDocument());
-    screen.getAllByRole("radio").forEach((radio) => expect(radio).toBeDisabled());
+    screen.getAllByRole("group").forEach((group) => expect(within(group).getByRole("button")).toBeDisabled());
     expect(screen.getByRole("button", { name: "Remove Yaida" })).toBeDisabled();
   });
 
@@ -372,11 +380,11 @@ describe("BasePermissionsTab saving", () => {
     mockRoster(DEFAULT_ROSTER);
     renderTab();
 
-    fireEvent.click(await screen.findByRole("radio", { name: "Associate for Yaida" }));
+    await pickRank("Yaida", "Associate");
     await waitFor(() => expect(screen.getByRole("button", { name: "Revert" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Revert" }));
 
-    await waitFor(() => expect(screen.getByRole("radio", { name: "Co-Owner for Yaida" })).toBeChecked());
+    await waitFor(() => expect(rankButton("Yaida").textContent).toBe("Co-Owner"));
     expect(basesApi.setPermissions).not.toHaveBeenCalled();
   });
 });
@@ -385,8 +393,8 @@ describe("BasePermissionsTab load states", () => {
   it("reports loading, then the roster", async () => {
     mockRoster(DEFAULT_ROSTER);
     renderTab();
-    expect(screen.getByText("Loading permissions…")).toBeInTheDocument();
-    expect(await screen.findByText("Shared with · 2")).toBeInTheDocument();
+    expect(screen.getByText("Loading Permissions")).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "Rank for Stilgar" })).toBeInTheDocument();
   });
 
   it("offers a working Retry when the roster fails to load", async () => {
@@ -396,7 +404,7 @@ describe("BasePermissionsTab load states", () => {
     expect(await screen.findByText(/Permissions are unavailable\./)).toBeInTheDocument();
     mockRoster(DEFAULT_ROSTER);
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("Shared with · 2")).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "Rank for Stilgar" })).toBeInTheDocument();
     expect(basesApi.permissions).toHaveBeenCalledTimes(2);
   });
 });

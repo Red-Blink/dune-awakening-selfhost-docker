@@ -24,19 +24,21 @@ describe("Combat history", () => {
     });
     render(<CombatPanel />);
     await screen.findByText("Player 1");
-    expect(screen.getAllByRole("row")).toHaveLength(11);
-    expect(screen.getAllByRole("listitem")).toHaveLength(10);
+    const ranked = () => within(screen.getByRole("region", { name: "Leaderboard" })).getAllByRole("listitem");
+    const killed = () => within(screen.getByRole("region", { name: "Recent Kills" })).getAllByRole("listitem");
+    expect(ranked()).toHaveLength(10);
+    expect(killed()).toHaveLength(10);
     fireEvent.change(screen.getByRole("combobox", { name: "Leaderboard Rows" }), { target: { value: "20" } });
-    await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(21));
-    expect(screen.getAllByRole("listitem")).toHaveLength(10);
+    await waitFor(() => expect(ranked()).toHaveLength(20));
+    expect(killed()).toHaveLength(10);
     fireEvent.change(screen.getByRole("combobox", { name: "Recent Kills Rows" }), { target: { value: "50" } });
-    await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(50));
-    expect(screen.getAllByRole("row")).toHaveLength(21);
+    await waitFor(() => expect(killed()).toHaveLength(50));
+    expect(ranked()).toHaveLength(20);
     fireEvent.change(screen.getByRole("combobox", { name: "Leaderboard Rows" }), { target: { value: "all" } });
-    await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(65));
-    expect(screen.getAllByRole("listitem")).toHaveLength(50);
+    await waitFor(() => expect(ranked()).toHaveLength(64));
+    expect(killed()).toHaveLength(50);
     fireEvent.change(screen.getByRole("combobox", { name: "Recent Kills Rows" }), { target: { value: "all" } });
-    await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(120));
+    await waitFor(() => expect(killed()).toHaveLength(120));
     expect(combatApi.history).toHaveBeenLastCalledWith(undefined, { leaderboardLimit: "all", killsLimit: "all" });
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     await waitFor(() => expect(combatApi.history).toHaveBeenLastCalledWith(undefined, { leaderboardLimit: "all", killsLimit: "all" }));
@@ -46,10 +48,9 @@ describe("Combat history", () => {
   it("keeps existing rows visible while a new row count is being fetched", async () => {
     vi.mocked(combatApi.history).mockResolvedValueOnce(populated()).mockImplementationOnce(() => new Promise(() => {}));
     render(<CombatPanel />);
-    await screen.findByRole("cell", { name: "Aster" });
+    await screen.findAllByText("Aster");
     fireEvent.change(screen.getByRole("combobox", { name: "Leaderboard Rows" }), { target: { value: "20" } });
-    expect(screen.getByRole("cell", { name: "Aster" })).toBeVisible();
-    expect(screen.getByRole("table")).toBeVisible();
+    expect(within(screen.getByRole("region", { name: "Leaderboard" })).getByText("Aster")).toBeVisible();
     expect(screen.getByRole("button", { name: "Refresh" })).toBeDisabled();
   });
   it("shows recording and honest empty states without fabricating a leaderboard", async () => {
@@ -65,7 +66,7 @@ describe("Combat history", () => {
   it("renders PvP totals, separate self deaths, K/D and who killed whom", async () => {
     vi.mocked(combatApi.history).mockResolvedValue(populated());
     render(<CombatPanel />);
-    expect(await screen.findByRole("columnheader", { name: "PvP Deaths" })).toBeVisible();
+    expect(await screen.findByRole("region", { name: "Leaderboard" })).toHaveTextContent("4 kills · 2 deaths · 2.00 K/D");
     expect(screen.getByText("2.00")).toBeVisible();
     expect(screen.getByText("Mira")).toBeVisible();
     expect(screen.getByText("Deep Desert", { exact: false })).toBeVisible();
@@ -75,8 +76,9 @@ describe("Combat history", () => {
   it("keeps the leaderboard focused on ranking and PvP rather than secondary death counters", async () => {
     vi.mocked(combatApi.history).mockResolvedValue(populated());
     render(<CombatPanel />);
-    const table = await screen.findByRole("table");
-    expect(within(table).getAllByRole("columnheader").map(node => node.textContent)).toEqual(["Rank", "Player", "Kills", "PvP Deaths", "K/D"]);
+    const board = await screen.findByRole("region", { name: "Leaderboard" });
+    expect(within(board).getAllByRole("listitem").map(node => node.textContent)).toEqual([expect.stringMatching(/^1.*Aster4 kills · 2 deaths · 2\.00 K\/D$/)]);
+    expect(within(board).queryByText(/Self-Deaths|Unclassified/)).toBeNull();
     expect(screen.queryByText("Total Kills")).toBeNull();
   });
   it("shows the selected player's primary and secondary statistics without a one-row leaderboard", async () => {

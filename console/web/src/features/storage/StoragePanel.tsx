@@ -1,3 +1,5 @@
+import { RefreshCw } from "lucide-react";
+import { Actions, PageHead } from "../../spatial";
 import { useEffect, useRef, useState } from "react";
 import { worldDataApi } from "../../api/worldData";
 import { DataTable } from "../../components/common/DataTable";
@@ -70,5 +72,5 @@ export function StoragePanel({ onError, confirmAction, formatMutationResult }: S
     void load();
   }, []);
 
-  return <section className="panel"><div className="panel-title"><h2>Storage</h2><button onClick={() => void load()}>Refresh Storage</button></div><p className="danger-note">{storageResult}</p><DataTable tableClassName="storage-table" rows={rows} onRowClick={open} />{selected && <section className="drawer"><h3>Storage {String(selected.id)}</h3><div className="action-row"><a className="button-link" href={worldDataApi.storageExportUrl(String(selected.id))}>Export JSON</a><NamedInput value={itemName} onChange={(event) => changeItemName(event.target.value)} placeholder="Item name" /><button disabled={!canGiveItem} onClick={() => void giveStorageItem()}>Give Item to Storage</button></div><DataTable tableClassName="storage-table" rows={items} /></section>}</section>;
+  return <><PageHead title="Storage"><Actions primary={<button type="button" className="sp-btn" onClick={() => void load()}><RefreshCw size={16} aria-hidden="true" /> Refresh Storage</button>} /></PageHead><section className="sp-card"><p className="danger-note">{storageResult}</p><DataTable tableClassName="storage-table" rows={rows} onRowClick={open} />{selected && <section className="drawer"><h3>Storage {String(selected.id)}</h3><div className="action-row"><a className="button-link" href={worldDataApi.storageExportUrl(String(selected.id))}>Export JSON</a><NamedInput value={itemName} onChange={(event) => changeItemName(event.target.value)} placeholder="Item name" /><button disabled={!canGiveItem} onClick={() => void giveStorageItem()}>Give Item to Storage</button></div><DataTable tableClassName="storage-table" rows={items} /></section>}</section></>;
 }

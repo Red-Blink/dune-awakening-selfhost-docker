@@ -434,6 +434,7 @@ export function clearSkinDomOverrides(root: HTMLElement = document.documentEleme
   delete root.dataset.shadowStyle;
   delete root.dataset.hideSand;
   delete root.dataset.skinId;
+  delete root.dataset.skinBackground;
 }
 
 const pendingPalette = new WeakMap<HTMLElement, symbol>();
@@ -547,8 +548,10 @@ export function applySkinProfile(skin: DuneSkinProfile, root: HTMLElement = docu
   if (skin.design.customBgImageUrl.trim()) {
     const safeUrl = skin.design.customBgImageUrl.trim().replace(/["()\\]/g, "");
     root.style.setProperty("--skin-bg-image", `url("${safeUrl}")`);
+    root.dataset.skinBackground = "custom";
   } else {
     root.style.removeProperty("--skin-bg-image");
+    delete root.dataset.skinBackground;
   }
 }
 

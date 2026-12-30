@@ -1,21 +1,21 @@
 import { useEffect, useState } from "react";
-import { Pencil, X } from "lucide-react";
+import { Pencil, PackageOpen, Sparkles, Trash2 } from "lucide-react";
 import { playersApi } from "../../api/players";
 import { adminApi } from "../../api/admin";
-import { DataTable, useSortableRows } from "../../components/common/DataTable";
-import { InfoTooltip, TechnicalDetails } from "../../components/common/DisplayPrimitives";
+import { TechnicalDetails } from "../../components/common/DisplayPrimitives";
 import { AugmentDropdown } from "../../components/common/AugmentDropdown";
 import { ItemGradeSelect } from "../../components/common/ItemCatalog";
+import { Dialog, Empty, Meter } from "../../spatial";
+import { Menu } from "../../spatial/overlays";
+import { ITEM_PICTURE_PLACEHOLDER, itemPictureUrl } from "./researchRowPictures";
 import { formatUiSentence, friendlyColumnName } from "../../lib/display";
 import { serializeEditableDbValue, parseEditableDbValue } from "../../lib/dbValues";
 import { augmentLimitForItem, filterAugmentsForItem, formatAugmentOptions, itemCanUseAugments } from "../../lib/augmentEligibility";
 import { inventoryDurabilityError } from "./inventoryDurability";
 
 const EDITABLE_INVENTORY_COLUMNS = ["stack_size", "quality_level", "position_index", "current_durability", "max_durability"];
-const INVENTORY_COLUMNS = ["id", "item_name", "stack_size", "quality_level", "position_index", "current_durability", "max_durability", "augments"];
 // Unique-gear schematics carry no grade, durability, or augments — drop those
-// columns and keep only what applies, both in the table and the edit form.
-const SCHEMATIC_INVENTORY_COLUMNS = ["id", "item_name", "stack_size", "position_index"];
+// fields and keep only what applies in the edit form.
 const SCHEMATIC_EDITABLE_COLUMNS = ["stack_size", "position_index"];
 
 function inventoryAugmentLimit(templateId: string) {
@@ -112,11 +112,11 @@ export function PlayerDetailTab({
   variant?: "standard" | "schematics";
 }) {
   const isSchematics = variant === "schematics";
-  const inventoryColumns = isSchematics ? SCHEMATIC_INVENTORY_COLUMNS : INVENTORY_COLUMNS;
   const editableColumns = isSchematics ? SCHEMATIC_EDITABLE_COLUMNS : EDITABLE_INVENTORY_COLUMNS;
   const [message, setMessage] = useState("");
   const [messageDetails, setMessageDetails] = useState("");
   const [messageTone, setMessageTone] = useState<"default" | "success">("default");
+  const [menu, setMenu] = useState<{ row: Record<string, unknown>; anchor: HTMLElement } | null>(null);
   const [editRow, setEditRow] = useState<Record<string, unknown> | null>(null);
   const [editValues, setEditValues] = useState<Record<string, string>>({});
   const [editSaving, setEditSaving] = useState(false);
@@ -318,9 +318,8 @@ export function PlayerDetailTab({
     const hasCurrentAtLoad = row.current_durability != null;
     const hasMaxAtLoad = row.max_durability != null;
     const canEditDurability = row.takes_durability !== false && hasCurrentAtLoad && hasMaxAtLoad;
-    return <div className="result-panel database-edit-panel">
-      <div className="panel-title"><strong>Edit Inventory Item</strong></div>
-      <div className="database-edit-grid inventory-edit-grid">
+    return <Dialog title={`Edit ${itemName(row)}`} className="sp-pl" dismissable={!editSaving} onClose={closeEditItem} footer={<><button type="button" className="sp-btn ghost" disabled={editSaving} onClick={closeEditItem}>Cancel</button><button type="button" className="sp-btn primary" disabled={editSaving} onClick={() => void saveEditItem()}>{editSaving ? "Saving..." : "Save Item"}</button></>}>
+      <div className="sp-form sp-pl-edit">
         {editableColumns.map((column) => {
           // Same item rule as the give (#1646): the API says whether the item takes a grade and whether the game's table gives it durability.
           const isDisabled = column === "current_durability" ? !canEditDurability : column === "max_durability";
@@ -348,95 +347,43 @@ export function PlayerDetailTab({
         })}
       </div>
       {hasMaxAtLoad && row.takes_durability !== false && <p className="muted inventory-durability-note">Maximum durability is set by the game when the item is created. Current durability can be repaired up to that stored maximum.</p>}
-      <div className="action-line">
-        <button disabled={editSaving} onClick={() => void saveEditItem()}>{editSaving ? "Saving..." : "Save Item"}</button>
-        <button onClick={closeEditItem}>Cancel</button>
-      </div>
-    </div>;
+      {message && messageTone !== "success" && <p className="sp-note bad" role="alert">{formatUiSentence(message)}</p>}
+    </Dialog>;
   }
 
-  const inventorySort = useSortableRows(rows);
   const augmentNameById = new Map(augmentCatalog.map((augment) => [augment.id, augment.name]));
 
-  function renderInventoryCell(row: Record<string, unknown>, column: string) {
-    if (column !== "augments") {
-      const value = row[column];
-      if (column === "template_id") {
-        const text = value == null || value === "" ? "—" : String(value);
-        return <span className="inventory-template-id" title={text}>{text}</span>;
-      }
-      if (column === "item_name") {
-        const name = value == null || value === "" ? "—" : String(value);
-        const templateId = String(row.template_id || "");
-        return <span className="inventory-item-name">{name}{templateId && <InfoTooltip id={`inventory-template-${String(row.id)}`} label={`About ${value == null || value === "" ? templateId : name}`} portal>{`Template ID: ${templateId}`}</InfoTooltip>}</span>;
-      }
-      if (Array.isArray(value)) return value.join(", ");
-      return value == null || value === "" ? "—" : String(value);
-    }
-    const augments = inventoryAugments(row);
-    if (!augments.length) return <span className="muted">—</span>;
-    return <span className="inventory-augment-list">{augments.map((id) => <span key={id}>{augmentNameById.get(id) || id}</span>)}</span>;
+  function renderTile(row: Record<string, unknown>) {
+    const id = String(row.id), name = itemName(row), quantity = Number(row.stack_size) || 0, grade = Number(row.quality_level) || 0, augments = inventoryAugments(row);
+    const current = row.current_durability == null ? null : Number(row.current_durability), max = Number(row.max_durability) || 0;
+    const wear = current === null || max <= 0 || row.takes_durability === false ? null : Math.max(0, Math.min(100, current / max * 100));
+    return <button type="button" key={id} className="sp-pl-item" aria-haspopup="menu" aria-expanded={menu !== null && String(menu.row.id) === id} onClick={(event) => setMenu(menu && String(menu.row.id) === id ? null : { row, anchor: event.currentTarget })}>
+      <img src={itemPictureUrl(String(row.template_id || "")) || ITEM_PICTURE_PLACEHOLDER} alt="" loading="lazy" onError={(event) => { if (!event.currentTarget.src.endsWith(ITEM_PICTURE_PLACEHOLDER)) event.currentTarget.src = ITEM_PICTURE_PLACEHOLDER; }} />
+      <span className="sp-pl-item-n sp-num">{quantity > 1 ? quantity.toLocaleString() : grade ? `Grade ${grade}` : ""}</span><strong>{name}</strong>{augments.length > 0 && <small className="sp-pl-faint" title={augments.map((augment) => augmentNameById.get(augment) || augment).join(", ")}>{augments.length} augment{augments.length === 1 ? "" : "s"}</small>}
+      {wear !== null && <Meter value={wear} tone={wear < 35 ? "bad" : wear < 65 ? "" : "ok"} label={`Durability of ${name}`} />}</button>;
   }
+  const canAugment = menu !== null && !isSchematics && inventoryItemCanUseAugments(menu.row);
+  const facts = menu ? [`Template ID: ${String(menu.row.template_id || "—")}`, menu.row.position_index != null && `Slot ${String(menu.row.position_index)}`, Number(menu.row.quality_level) > 0 && `Grade ${String(menu.row.quality_level)}`, menu.row.current_durability != null && `Durability ${String(menu.row.current_durability)}${menu.row.max_durability == null ? "" : ` / ${String(menu.row.max_durability)}`}`, ...inventoryAugments(menu.row).map((augment) => augmentNameById.get(augment) || augment)].filter(Boolean).join(" · ") : "";
 
-  return <div className="player-inventory-detail">
-    {data?.reason ? <p className="danger-note">{formatUiSentence(data.reason)}</p> : null}
-    {message && <div className={`result-panel transient-result ${messageTone === "success" ? "success-result" : ""}`}><strong>{messageTone === "success" ? "Applied Successfully" : "Result"}</strong><p>{formatUiSentence(message)}</p>{messageDetails && <TechnicalDetails text={messageDetails} />}</div>}
-    <DataTable
-      rows={inventorySort.sortedRows}
-      columns={inventoryColumns}
-      emptyMessage={emptyMessage}
-      renderCell={renderInventoryCell}
-      tableClassName="player-inventory-table"
-      actionClassName="actions-column"
-      action={(row) => {
-        const canUseAugments = !isSchematics && inventoryItemCanUseAugments(row);
-        return <span className="icon-toggle-group">
-          <button className="icon-toggle-button success" title="Edit item" aria-label="Edit item" onClick={(event) => { event.stopPropagation(); startEditItem(row); }}><Pencil size={16} /></button>
-          {canUseAugments && <button className="icon-toggle-button accent" title={playerIsOnline ? "Player must be offline to apply augments" : "Apply Augments"} aria-label="Apply Augments" disabled={playerIsOnline} onClick={(event) => { event.stopPropagation(); startApplyAugments(row); }}>+A</button>}
-          <button className="icon-toggle-button danger" title="Delete item" aria-label="Delete item" onClick={(event) => { event.stopPropagation(); void deleteItem(row); }}><X size={16} /></button>
-        </span>;
-      }}
-      sortColumn={inventorySort.sortColumn}
-      sortDirection={inventorySort.sortDirection}
-      onSort={inventorySort.onSort}
-      resizableColumns
-      rowKey={(row) => String(row.id)}
-      isRowExpanded={(row) => (editRow !== null && String(row.id) === String(editRow.id)) || (augmentTargetRow !== null && String(row.id) === String(augmentTargetRow.id))}
-      renderExpandedRow={(row) => augmentTargetRow !== null && String(row.id) === String(augmentTargetRow.id) ? (
-        <div className="result-panel database-edit-panel">
-          <div className="panel-title"><strong>Apply Augments</strong></div>
-          {playerIsOnline && <p className="danger-note">The player must be offline so live server state cannot overwrite this database edit.</p>}
-          {(() => {
-            const itemTemplate = String(row.template_id || "");
-            const all = augmentCatalog;
-            if (/_schematic$/i.test(itemTemplate)) return <p>Schematics cannot be augmented.</p>;
-            const itemMeta = {
-              templateId: itemTemplate,
-              category: String(row.category || ""),
-              source: String(row.source || "")
-            };
-            if (!itemCanUseAugments(itemMeta)) return <p>No matching augments for this item type.</p>;
-            const limit = inventoryRowAugmentLimit(row);
-            const filtered = formatAugmentOptions(filterAugmentsForItem(itemMeta, all), augmentGrade);
-            return filtered.length === 0 ? <p>No matching augments for this item type.</p> : <>
-            <div className="playerAdmin_itemInputLine inventory-augment-input-line">
-              <div className="playerAdmin_itemNumberField inventory-augment-select-field">
-                <span>Augments</span>
-                <AugmentDropdown options={filtered} value={augmentSelected} maxSelected={limit} onChange={(selected) => setAugmentSelected(selected.slice(0, limit))} />
-              </div>
-              <label className="playerAdmin_itemNumberField inventory-augment-grade-field">Aug. Grade
-                <ItemGradeSelect value={augmentGrade} minGrade={1} disabled={augmentSelected.length === 0} emptyWhenDisabled onChange={setAugmentGrade} />
-              </label>
-            </div>
-            <p className="playerAdmin_note" style={{ marginTop: 8 }}>Selected {augmentSelected.length} of {limit} allowed augment(s).</p>
-          </>;
-          })()}
-          <div className="action-line">
-            <button disabled={playerIsOnline || augmentSelected.length === 0 || augmentApplying} onClick={() => void applyAugments()}>{augmentApplying ? "Applying..." : `Apply ${augmentSelected.length} Augment(s)`}</button>
-            <button onClick={closeApplyAugments}>Cancel</button>
-          </div>
-        </div>
-      ) : renderEditPanel(row)}
-    />
+  return <div className="sp-stack sp-pl-inventory">
+    {data?.reason ? <p className="sp-note bad">{formatUiSentence(data.reason)}</p> : null}
+    {message && !editRow && <div className={`sp-note ${messageTone === "success" ? "ok" : ""}`} role="status"><div><span>{formatUiSentence(message)}</span>{messageDetails && <TechnicalDetails text={messageDetails} />}</div></div>}
+    {rows.length ? <><div className="sp-pl-items">{rows.map(renderTile)}</div><p className="muted sp-small">Select an item to edit or delete it. The player sees a change after the next login.</p></> : <Empty icon={PackageOpen} title="Nothing Here">{emptyMessage}</Empty>}
+    {menu && <Menu anchor={menu.anchor} label={`Actions for ${itemName(menu.row)}`} onClose={() => setMenu(null)} items={[{ heading: facts }, { label: "Edit Item", icon: Pencil, run: () => startEditItem(menu.row) },
+      canAugment && { label: "Apply Augments", icon: Sparkles, disabled: playerIsOnline, note: playerIsOnline ? "The player must be offline" : undefined, run: () => startApplyAugments(menu.row) }, { label: "Delete Item", icon: Trash2, danger: true, run: () => void deleteItem(menu.row) }]} />}
+    {editRow && renderEditPanel(editRow)}
+    {augmentTargetRow && (() => {
+      const row = augmentTargetRow, itemTemplate = String(row.template_id || ""), itemMeta = { templateId: itemTemplate, category: String(row.category || ""), source: String(row.source || "") };
+      const limit = inventoryRowAugmentLimit(row), usable = !/_schematic$/i.test(itemTemplate) && itemCanUseAugments(itemMeta), options = usable ? formatAugmentOptions(filterAugmentsForItem(itemMeta, augmentCatalog), augmentGrade) : [];
+      return <Dialog title={`Augments for ${itemName(row)}`} className="sp-pl" dismissable={!augmentApplying} onClose={closeApplyAugments} footer={<><button type="button" className="sp-btn ghost" disabled={augmentApplying} onClick={closeApplyAugments}>Cancel</button><button type="button" className="sp-btn primary" disabled={playerIsOnline || augmentSelected.length === 0 || augmentApplying} onClick={() => void applyAugments()}>{augmentApplying ? "Applying..." : `Apply ${augmentSelected.length} Augment(s)`}</button></>}>
+        {playerIsOnline && <p className="sp-note bad">The player must be offline so live server state cannot overwrite this database edit.</p>}
+        {!options.length ? <p className="muted">{/_schematic$/i.test(itemTemplate) ? "Schematics cannot be augmented." : "No matching augments for this item type."}</p> : <><div className="sp-field"><span>Augments</span><AugmentDropdown options={options} value={augmentSelected} maxSelected={limit} onChange={(selected) => setAugmentSelected(selected.slice(0, limit))} /><small>Selected {augmentSelected.length} of {limit} allowed augment(s).</small></div>
+          <label className="sp-field"><span>Augment Grade</span><ItemGradeSelect value={augmentGrade} minGrade={1} disabled={augmentSelected.length === 0} emptyWhenDisabled onChange={setAugmentGrade} /></label></>}
+      </Dialog>;
+    })()}
   </div>;
+}
+
+function itemName(row: Record<string, unknown>) {
+  return String(row.item_name || row.template_id || "Unknown Item");
 }

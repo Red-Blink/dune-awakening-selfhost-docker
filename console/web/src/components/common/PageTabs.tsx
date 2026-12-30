@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { moveOptionFocus } from "./accessibility";
 import type { LucideIcon } from "lucide-react";
+import { useGlide } from "../../spatial/glide";
 import { useSkinConfig } from "../../skins/useSkinConfig";
 
 // Page-level tabs over a page's layout widgets (the Settings design, shared by
@@ -43,7 +44,9 @@ export function PageTabBar({ tabs, active, onSelect, label, idPrefix, panelId }:
   // The element the tabs control, when the page wraps its widgets in one.
   panelId?: string;
 }) {
-  return <nav className="page-tabs" role="tablist" aria-label={label} onKeyDown={moveOptionFocus}>
+  const bar = useRef<HTMLElement>(null);
+  useGlide(bar, `${active}|${tabs.map((tab) => `${tab.label}${tab.badge || ""}`).join("|")}`);
+  return <nav ref={bar} className="page-tabs" role="tablist" aria-label={label} onKeyDown={moveOptionFocus}>
     {tabs.map(({ id, label: tabLabel, icon: Icon, badge }) => <button type="button" key={id} role="tab" tabIndex={active === id ? 0 : -1} id={`${idPrefix}-${id}`}
       aria-selected={active === id} aria-controls={panelId} className={active === id ? "active" : ""}
       onClick={() => onSelect(id)}><Icon size={16} aria-hidden="true" /><span>{tabLabel}</span>{badge && <span className="page-tab-badge">{badge}</span>}</button>)}

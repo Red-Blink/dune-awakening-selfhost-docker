@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { openSection } from "./openSection";
 import { CharacterAdminUI } from "./CharacterAdminUI";
 import { adminApi } from "../../api/admin";
 import { playersApi } from "../../api/players";
@@ -34,7 +35,8 @@ function adminElement(actionPlayerId: string, confirmAction: Confirm, dbPlayerId
 
 async function openGiveItems(actionPlayerId = "synthetic", confirmAction: Confirm = vi.fn().mockResolvedValue(true)) {
   const view = render(adminElement(actionPlayerId, confirmAction));
-  fireEvent.click(screen.getAllByRole("button", { name: "Give Items" })[0]);
+  fireEvent.click(screen.getByRole("tab", { name: "Inventory" }));
+  fireEvent.click(screen.getByRole("button", { name: "Give Items" }));
   await screen.findByRole("button", { name: /Copper Ingot/ });
   return { ...view, confirmAction };
 }
@@ -315,6 +317,7 @@ describe("Give Ice amount (issue #435)", () => {
   it("goes back to 100 after a successful give and keeps the amount after a failed one", async () => {
     const give = vi.spyOn(playersApi, "giveItemId").mockRejectedValueOnce(new Error("no")).mockResolvedValueOnce({ task: { id: "t1" } } as never);
     render(adminElement("synthetic", vi.fn().mockResolvedValue(true)));
+    openSection("Quick Rewards");
     fireEvent.change(iceControls().input, { target: { value: "250" } });
     fireEvent.click(iceControls().button);
     await waitFor(() => expect(give).toHaveBeenCalledTimes(1));
@@ -330,6 +333,7 @@ describe("Give Ice amount (issue #435)", () => {
     const give = vi.spyOn(playersApi, "giveItemId").mockResolvedValue({ task: { id: "t1" } } as never);
     const confirmAction = vi.fn<Confirm>().mockResolvedValue(false);
     render(adminElement("synthetic", confirmAction));
+    openSection("Quick Rewards");
     fireEvent.change(iceControls().input, { target: { value: "5001" } });
     fireEvent.click(iceControls().button);
     await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
@@ -344,6 +348,7 @@ describe("Give Ice amount (issue #435)", () => {
     const pending = deferred<{ task: { id: string } }>();
     const give = vi.spyOn(playersApi, "giveItemId").mockReturnValue(pending.promise as never);
     render(adminElement("synthetic", vi.fn().mockResolvedValue(true)));
+    openSection("Quick Rewards");
     fireEvent.change(iceControls().input, { target: { value: "250" } });
     fireEvent.click(iceControls().button);
     await waitFor(() => expect(give).toHaveBeenCalledWith("synthetic", { itemId: "ProcessedIce", quantity: 250 }));
@@ -369,6 +374,7 @@ describe("One-off player reward forms (issue #453)", () => {
       .mockRejectedValueOnce(new Error("Try again"))
       .mockResolvedValueOnce({ task: { id: "xp" } } as never);
     render(adminElement("synthetic", vi.fn().mockResolvedValue(true)));
+    openSection("Quick Rewards");
     const { input, button } = rewardControls("Give XP");
     fireEvent.change(input, { target: { value: "2500" } });
     fireEvent.click(button);
@@ -384,6 +390,7 @@ describe("One-off player reward forms (issue #453)", () => {
     const adjust = vi.spyOn(playersApi, "addCurrency").mockResolvedValue({ supported: true });
     const confirm = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     render(adminElement("", confirm));
+    openSection("Quick Rewards");
     const { input, button } = rewardControls("Adjust Currency");
     fireEvent.change(input, { target: { value: "-100001343" } });
     expect(button).toBeEnabled();
@@ -411,6 +418,7 @@ describe("One-off player reward forms (issue #453)", () => {
     const adjust = vi.spyOn(playersApi, "addCurrency");
     const confirm = vi.fn();
     const { rerender } = render(adminElement("synthetic", confirm));
+    openSection("Quick Rewards");
     const xp = rewardControls("Give XP");
     expect(xp.button).toBeEnabled();
     fireEvent.change(xp.input, { target: { value: "-3" } });
@@ -436,6 +444,7 @@ describe("One-off player reward forms (issue #453)", () => {
     const adjust = vi.spyOn(playersApi, "addCurrency");
     const confirm = vi.fn().mockReturnValue(approval.promise);
     const { rerender } = render(adminElement("", confirm));
+    openSection("Quick Rewards");
     const { input, button } = rewardControls("Adjust Currency");
     fireEvent.change(input, { target: { value: "-3" } });
     fireEvent.click(button);
@@ -450,6 +459,7 @@ describe("One-off player reward forms (issue #453)", () => {
 
   it("allows only nonzero signed wallet integers within the API limits", () => {
     render(adminElement("", vi.fn().mockResolvedValue(true)));
+    openSection("Quick Rewards");
     const { input, button } = rewardControls("Adjust Currency");
     for (const value of ["", "-", "0", "-0", "1.2", "-2.5", "1e3", "1,000", "--1", "1000000000001", "-1000000000001"]) {
       fireEvent.change(input, { target: { value } });
@@ -466,6 +476,7 @@ describe("One-off player reward forms (issue #453)", () => {
     const adjust = vi.spyOn(playersApi, "addCurrency");
     const confirm = vi.fn().mockReturnValue(approval.promise);
     const { rerender } = render(adminElement("", confirm));
+    openSection("Quick Rewards");
     const { input, button } = rewardControls("Adjust Currency");
     fireEvent.change(input, { target: { value: "-3" } });
     fireEvent.click(button);
@@ -481,6 +492,7 @@ describe("One-off player reward forms (issue #453)", () => {
     const message = "Currency changes require the player to be fully offline. Wait for logout to finish, then refresh and try again.";
     const adjust = vi.spyOn(playersApi, "addCurrency").mockRejectedValueOnce(new Error(message));
     render(adminElement("", vi.fn().mockResolvedValue(true)));
+    openSection("Quick Rewards");
     const { input, select, button } = rewardControls("Adjust Currency");
     fireEvent.change(select, { target: { value: "1" } });
     fireEvent.change(input, { target: { value: "-123" } });
@@ -496,6 +508,7 @@ describe("One-off player reward forms (issue #453)", () => {
     const pending = deferred<unknown>();
     const give = vi.spyOn(playersApi, "addCurrency").mockReturnValue(pending.promise as never);
     render(adminElement("", vi.fn().mockResolvedValue(true)));
+    openSection("Quick Rewards");
     const { input, select, button } = rewardControls("Adjust Currency");
     fireEvent.change(input, { target: { value: "50000" } });
     fireEvent.change(select, { target: { value: "1" } });

@@ -151,7 +151,10 @@ describe("confirmLargeQuantities", () => {
     void asked.current!.then((value) => { settled = value; });
     await Promise.resolve();
     expect(settled).toBeNull();
+    // Held with a pointer; without one the button asks once more.
     fireEvent.click(screen.getByText("Give Anyway"));
+    expect(settled).toBeNull();
+    fireEvent.click(screen.getByText("Click Again to Confirm"));
     await expect(asked.current!).resolves.toBe(true);
   });
 });

@@ -1,14 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { ChevronDown, ChevronUp, Trash2, Info, UserRoundX } from "lucide-react";
+import { Avatar, Empty } from "../../spatial";
 import { playersApi, type DeletedCharacterAsset, type DeletedCharacterAssetsResult, type DeletedCharacterEntry } from "../../api/players";
 import { vehiclesApi } from "../../api/vehicles";
 import { DataTable } from "../../components/common/DataTable";
-import { formatAbsoluteDateTime } from "../../lib/display";
+import { formatAbsoluteDateTime, errorText } from "../../lib/display";
 import { cachedInstanceNames, resolveInstanceNames } from "../maps/instanceNames";
-
-function errorText(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
 
 // Same style as Active players' Last Online one toggle away -- notably "Last
 // seen" here is the very same field (last_avatar_activity) that view renders.
@@ -214,18 +211,6 @@ export function DeletedCharacterAssets({ onOpenBase, onError, confirmAction }: D
     bases: Array.isArray(character.bases) ? character.bases : [],
     vehicles: Array.isArray(character.vehicles) ? character.vehicles : []
   });
-  const characterRows = characters.map((character) => {
-    const { bases, vehicles } = assetsOf(character);
-    return {
-      character_state_id: character.characterStateId,
-      character_name: character.characterName,
-      status: deletionLabel(character.removalReason),
-      deleted_at: formatTimestamp(character.deletedAt),
-      replacement: character.replacementCharacterName || "None",
-      assets: `${bases.length} ${bases.length === 1 ? "base" : "bases"} · ${vehicles.length} ${vehicles.length === 1 ? "vehicle" : "vehicles"}`
-    };
-  });
-  const byId = new Map<string, DeletedCharacterEntry>(characters.map((character) => [character.characterStateId, character]));
   // Refresh keeps the previous result on screen. Tearing the whole tree down for
   // the spinner collapsed the section from ~918px to ~71px and back on every
   // click; only the very first load, with nothing to show yet, gets the panel.
@@ -274,77 +259,21 @@ export function DeletedCharacterAssets({ onOpenBase, onError, confirmAction }: D
   }
 
   return (
-    <section className="deleted-character-assets" aria-busy={loading}>
-      <div className="panel-title">
-        <div>
-          <p className="action-help-note">
-            Characters deleted from this server that still hold bases or vehicles. Deleting a character removes its
-            ownership rows, so assets are matched back through the respawn points the character had set.
-          </p>
-        </div>
-        <button type="button" disabled={loading} onClick={() => void load()}>Refresh</button>
-      </div>
-
-      {showInitialLoading && <div className="loading-panel"><span className="spinner" aria-hidden="true" /><strong className="loading-dots">Loading Deleted Characters</strong></div>}
-
-      {!loading && message && <p className={`playerAdmin_note${supported ? " danger" : ""}`}>{message}</p>}
-      {actionMessage && <p
-        className={`inline-task-result result-${actionFailed ? "fail" : "ok"}`}
-        role={actionFailed ? "alert" : "status"}
-      ><strong>{actionMessage}</strong></p>}
+    <section className="sp-stack deleted-character-assets" aria-busy={loading}>
+      <div className="sp-note"><Info size={17} aria-hidden="true" /><span>What a deleted character owned stays until it is removed. Recover the character itself in the player's dossier, under Admin and Repairs.</span></div>
+      {showInitialLoading && <p className="muted loading-dots" role="status">Loading Deleted Characters</p>}
+      {!loading && message && <p className={`sp-note ${supported ? "bad" : ""}`}>{message}</p>}
+      {actionMessage && <p className={`sp-note ${actionFailed ? "bad" : "ok"}`} role={actionFailed ? "alert" : "status"}>{actionMessage}</p>}
+      {result?.truncated && <p className="sp-note">Results were capped. Some deleted characters or orphaned assets are not shown.</p>}
 
       {!showInitialLoading && !message && totals && <>
-        <p className="action-help-note deleted-character-summary">
-          {totals.deletedCharactersHoldingAssets.toLocaleString()} deleted {totals.deletedCharactersHoldingAssets === 1 ? "character holds" : "characters hold"} {totals.attributedBases.toLocaleString()} {totals.attributedBases === 1 ? "base" : "bases"} and {totals.attributedVehicles.toLocaleString()} {totals.attributedVehicles === 1 ? "vehicle" : "vehicles"}.
-          {totals.deletedCharactersWithoutAssets > 0 && ` ${totals.deletedCharactersWithoutAssets.toLocaleString()} other deleted ${totals.deletedCharactersWithoutAssets === 1 ? "character holds" : "characters hold"} none.`}
-        </p>
-
-        {result?.truncated && <p className="danger-note">Results were capped. Some deleted characters or orphaned assets are not shown.</p>}
-
-        <DataTable
-          rows={characterRows}
-          columns={["character_name", "status", "deleted_at", "replacement", "assets"]}
-          columnLabels={{
-            character_name: "Character",
-            deleted_at: "Deleted",
-            replacement: "Replacement Character",
-            assets: "Holds"
-          }}
-          tableClassName="deleted-character-table"
-          wrapClassName="deleted-character-table-wrap"
-          rowKey={(row) => String(row.character_state_id)}
-          emptyMessage="No deleted characters are holding bases or vehicles."
-          secondaryActionPosition="start"
-          secondaryActionLabel=""
-          secondaryActionClassName="deleted-character-expand-column"
-          // The expanded row is the only place the per-asset Open buttons live,
-          // so row-click alone would put them out of reach of a keyboard. Bases
-          // and Vehicles pair their expandable rows with this same button.
-          secondaryAction={(row) => {
-            const id = String(row.character_state_id);
-            const isExpanded = id === expandedId;
-            const label = `${isExpanded ? "Collapse" : "Show"} Assets Held By ${String(row.character_name) || `Character ${id}`}`;
-            return <button
-              className="deleted-character-expand-button"
-              title={label}
-              aria-label={label}
-              aria-expanded={isExpanded}
-              onClick={(event) => { event.stopPropagation(); toggleExpanded(id); }}
-            >{isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</button>;
-          }}
-          onRowClick={(row) => toggleExpanded(String(row.character_state_id))}
-          isRowExpanded={(row) => String(row.character_state_id) === expandedId}
-          renderExpandedRow={(row) => {
-            const character = byId.get(String(row.character_state_id));
-            if (!character) return null;
-            return (
-              <div className="deleted-character-detail">
-                <div className="deleted-character-meta">
-                  <MetaChip label="Account" value={character.accountId || "Unknown"} />
-                  <MetaChip label="Character State" value={character.characterStateId} />
-                  {character.flsId && <MetaChip label="FLS" value={character.flsId} />}
-                  <MetaChip label="Last Seen" value={formatTimestamp(character.lastAvatarActivity || character.lastLoginTime)} />
-                </div>
+        <section className="sp-card flush"><div className="sp-rows" style={DELETED_COLUMNS}>
+          {characters.length ? <><div className="sp-rows-head"><span>Character</span><span>Deleted</span><span>Last Seen</span><span>Left Behind</span><span /></div>{characters.map((character) => {
+            const { bases, vehicles } = assetsOf(character), id = character.characterStateId, isExpanded = id === expandedId, name = character.characterName || `Character ${id}`, label = `${isExpanded ? "Collapse" : "Show"} Assets Held By ${name}`, deleted = formatTimestamp(character.deletedAt);
+            return <div key={id}><div className="sp-row" data-expand="" onClick={() => toggleExpanded(id)}><div className="sp-cell"><Avatar name={name} /><div><strong data-no-translate>{name}</strong><small><span>{deletionLabel(character.removalReason)}</span>{character.replacementCharacterName && <> · replaced by <span data-no-translate>{character.replacementCharacterName}</span></>}<span className="sp-pl-only-m"> · Deleted {deleted}</span></small></div></div>
+              <span className="hide-s">{deleted}</span><span className="muted hide-s">{formatTimestamp(character.lastAvatarActivity || character.lastLoginTime)}</span><span className="hide-s">{`${bases.length} ${bases.length === 1 ? "base" : "bases"}, ${vehicles.length} ${vehicles.length === 1 ? "vehicle" : "vehicles"}`}</span>
+              <button type="button" className="sp-btn sm right" title={label} aria-label={label} aria-expanded={isExpanded} onClick={(event) => { event.stopPropagation(); toggleExpanded(id); }}>{isExpanded ? <ChevronUp size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}{isExpanded ? "Hide" : "Assets"}</button></div>
+              {isExpanded && <div className="sp-stack sp-pl-left"><div className="sp-flex"><MetaChip label="Account" value={character.accountId || "Unknown"} /><MetaChip label="Character State" value={id} />{character.flsId && <MetaChip label="FLS" value={character.flsId} />}</div>
                 <AssetTable
                   title="Bases"
                   assets={assetsOf(character).bases}
@@ -365,27 +294,13 @@ export function DeletedCharacterAssets({ onOpenBase, onError, confirmAction }: D
                   queuedDeleteIds={queuedDeleteIds}
                   instanceNames={instanceNames}
                 />
-              </div>
-            );
-          }}
-        />
-
-        <section className={`playerAdmin_toggle deleted-character-unattributed ${unattributedOpen ? "open" : ""}`}>
-          <button
-            type="button"
-            className="playerAdmin_toggleHeader"
-            aria-expanded={unattributedOpen}
-            onClick={() => setUnattributedOpen((current) => !current)}
-          >
-            {unattributedOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-            <span>Unattributed Orphans</span>
-            <span className="deleted-character-unattributed-count">{unattributedCount.toLocaleString()} {unattributedCount === 1 ? "Asset" : "Assets"}</span>
-          </button>
-          {unattributedOpen && <div className="playerAdmin_toggleBody">
-            <p className="action-help-note">
-              Claimed once but held by no living character, with no respawn record tying them to a specific deleted one.
-              A character who never set a respawn point at a base or vehicle leaves it here rather than under their name.
-            </p>
+              </div>}</div>;
+          })}</> : <Empty icon={UserRoundX} title="No Deleted Characters">No deleted characters are holding bases or vehicles.</Empty>}</div>
+          <div className="sp-pl-foot"><span className="muted sp-small">{totals.deletedCharactersHoldingAssets.toLocaleString()} deleted {totals.deletedCharactersHoldingAssets === 1 ? "character holds" : "characters hold"} {totals.attributedBases.toLocaleString()} {totals.attributedBases === 1 ? "base" : "bases"} and {totals.attributedVehicles.toLocaleString()} {totals.attributedVehicles === 1 ? "vehicle" : "vehicles"}.
+            {totals.deletedCharactersWithoutAssets > 0 && ` ${totals.deletedCharactersWithoutAssets.toLocaleString()} other deleted ${totals.deletedCharactersWithoutAssets === 1 ? "character holds" : "characters hold"} none.`}</span><button type="button" className="sp-btn ghost sm sp-push" disabled={loading} onClick={() => void load()}>Refresh</button></div></section>
+        <section className="sp-card"><button type="button" className="sp-pl-orphans" aria-expanded={unattributedOpen} onClick={() => setUnattributedOpen((current) => !current)}>{unattributedOpen ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}<span>Unattributed Orphans</span><span className="muted">{unattributedCount.toLocaleString()} {unattributedCount === 1 ? "Asset" : "Assets"}</span></button>
+          {unattributedOpen && <div className="sp-stack"><p className="muted">Claimed once but held by no living character, with no respawn record tying them to a specific deleted one.
+            A character who never set a respawn point at a base or vehicle leaves it here rather than under their name.</p>
             <AssetTable
               title="Bases"
               assets={unattributed.bases}
@@ -406,9 +321,11 @@ export function DeletedCharacterAssets({ onOpenBase, onError, confirmAction }: D
               queuedDeleteIds={queuedDeleteIds}
               instanceNames={instanceNames}
             />
-          </div>}
-        </section>
+          </div>}</section>
       </>}
+      {message && <div><button type="button" className="sp-btn sm" disabled={loading} onClick={() => void load()}>Refresh</button></div>}
     </section>
   );
 }
+
+const DELETED_COLUMNS = { "--sp-cols": "1.6fr 1fr 1fr 1fr auto" } as CSSProperties;

@@ -252,7 +252,7 @@ export function CustomizationsTab({ dbPlayerId, playerName, confirmAction, onAct
             <option value="">All Sets</option>
             {groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
           </select>
-          <button disabled={!dbPlayerId || loading || Boolean(busyKey)} onClick={() => void load()}>{loading ? "Loading..." : "Reload"}</button>
+          <button disabled={!dbPlayerId || loading || Boolean(busyKey)} onClick={() => void load()}>{loading ? <span className="loading-dots">Loading</span> : "Reload"}</button>
         </div>
       </div>
       <InlineActionResult result={result} resultKey="customizations" />
@@ -260,7 +260,7 @@ export function CustomizationsTab({ dbPlayerId, playerName, confirmAction, onAct
         rows={sorted.sortedRows}
         columns={["image", "customizationName", "itemId", "group", "requirement", "status"]}
         columnLabels={{ image: "Preview", customizationName: "Customization", itemId: "Item ID", group: "Set", requirement: "Requires" }}
-        emptyMessage={loading ? "Loading customizations..." : "No customizations match this filter."}
+        emptyMessage={loading ? <span className="loading-dots">Loading Customizations</span> : "No customizations match this filter."}
         sortColumn={sorted.sortColumn}
         sortDirection={sorted.sortDirection}
         onSort={sorted.onSort}

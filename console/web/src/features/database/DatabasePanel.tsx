@@ -1,11 +1,12 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { LockKeyhole, Search, SquareTerminal, Table } from "lucide-react";
+import { LoadingStatus } from "../../spatial/LoadingStatus";
+import { isTerminalTask } from "../../lib/tasks";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { Activity, ArrowRight, Bookmark, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Code, Columns3, Copy, Download, Info, Key, Pencil, Play, RefreshCw, Save, Search, Table, Terminal } from "lucide-react";
 import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
-import { databaseApi, type ColumnFilterTerm, type ColumnFilterTree } from "../../api/database";
+import { databaseApi, type ColumnFilterTerm, type ColumnFilterTree, type DatabaseRoutine, type DatabaseRoutineDefinition } from "../../api/database";
 import { setupApi, type Task } from "../../api/setup";
 import { SecretInput } from "../../components/SecretInput";
 import { DataTable, useSortableRows } from "../../components/common/DataTable";
-import { KeyValueGrid, StatusPill } from "../../components/common/DisplayPrimitives";
 import { formatUiSentence } from "../../lib/display";
 import { conciseTaskError } from "../../lib/taskDisplay";
 import { serializeEditableDbValue, parseEditableDbValue } from "../../lib/dbValues";
@@ -14,7 +15,10 @@ import { DatabaseSchemaBrowser } from "./DatabaseSchemaBrowser";
 import { JsonValueEditor } from "./JsonValueEditor";
 import { loadDatabaseRestartTaskId, persistDatabaseRestartTaskId } from "./databaseRestartState";
 import { LayoutWidget, LayoutZone } from "../../skins/LayoutZone";
-import { NamedInput } from "../../components/common/accessibility";
+import { useSkinConfig } from "../../skins/useSkinConfig";
+import { DataGrid, shownValue, SqlText, sqlWrites, useSqlTimer } from "./DataGrid";
+import { Actions, CheckDraw, Dialog, Empty, Expand, Facts, HoldButton, MenuButton, PageHead, RunButton, SearchExpand, toast } from "../../spatial";
+import "./spatial.css";
 type HomeTaskResult = { status: "running" | "succeeded" | "failed" | "stopped"; title: string; message?: string; details?: string };
 type DatabasePasswordState = { taskId?: string; result: HomeTaskResult | null };
 
@@ -37,10 +41,6 @@ function downloadText(filename: string, text: string) {
   anchor.download = filename;
   anchor.click();
   URL.revokeObjectURL(url);
-}
-
-function isTerminalTask(status: string) {
-  return ["succeeded", "failed", "cancelled"].includes(status);
 }
 
 function parseColumnEqualityFilter(term: string): { column: string; value: string } | null {
@@ -144,10 +144,16 @@ async function pollDatabasePasswordRestart(
 
 // Database sections as page tabs (components/common/PageTabs.tsx).
 const DATABASE_TABS: PageTab[] = [
-  { id: "tables", label: "Tables", icon: Table, widgets: ["database.tables"] },
-  { id: "status", label: "Access", icon: LockKeyhole, widgets: ["database.controls"] },
-  { id: "search", label: "Column Search", icon: Search, widgets: ["database.search"] },
-  { id: "sql", label: "SQL Console", icon: SquareTerminal, widgets: ["database.sql"] }
+  { id: "tables", label: "Tables", icon: Table, widgets: ["database.tables", "database.search"] },
+  { id: "sql", label: "SQL Console", icon: Terminal, widgets: ["database.sql"] },
+  { id: "status", label: "Access", icon: Key, widgets: ["database.controls"] }
+];
+
+// Written against the system catalog and the player table, which every server has.
+const EXAMPLES = [
+  { title: "Player State", sql: "select * from dune.player_state limit 25" },
+  { title: "Largest Tables", sql: "select relname as table_name, n_live_tup as row_count\nfrom pg_stat_user_tables\nwhere schemaname = 'dune'\norder by n_live_tup desc\nlimit 25" },
+  { title: "Tables With the Most Columns", sql: "select table_name, count(*) as columns\nfrom information_schema.columns\nwhere table_schema = 'dune'\ngroup by table_name\norder by columns desc\nlimit 25" }
 ];
 
 export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string }) {
@@ -173,10 +179,15 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
   const [databaseStatus, setDatabaseStatus] = useState<Record<string, unknown> | null>(null);
   const [databaseStatusError, setDatabaseStatusError] = useState("");
   const [databaseStatusLoading, setDatabaseStatusLoading] = useState(true);
-  const [tunnelPanelOpen, setTunnelPanelOpen] = useState(false);
+  const [skin, layoutEditMode] = useSkinConfig();
+  const plain = !embeddedWidgetId && skin.id === "default" && !layoutEditMode;
+  const statusTimer = useSqlTimer(), queryTimer = useSqlTimer();
+  const [detail, setDetail] = useState<"" | "connection" | "columns" | "objects">("");
+  const [columnHits, setColumnHits] = useState<Record<string, unknown>[]>([]);
+  const [routines, setRoutines] = useState<DatabaseRoutine[]>([]);
+  const [routine, setRoutine] = useState<{ item: DatabaseRoutine; definition: DatabaseRoutineDefinition | null } | null>(null);
+  const previewRequest = useRef(0);
   const [tunnelLocalPort, setTunnelLocalPort] = useState("15432");
-  const [tunnelCopyResult, setTunnelCopyResult] = useState("");
-  const [passwordPanelOpen, setPasswordPanelOpen] = useState(false);
   const [databasePassword, setDatabasePassword] = useState("");
   const [databasePasswordConfirm, setDatabasePasswordConfirm] = useState("");
   const [databasePasswordState, setDatabasePasswordState] = useState<DatabasePasswordState>(() => loadDatabasePasswordState());
@@ -191,17 +202,44 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
   const [editResult, setEditResult] = useState<HomeTaskResult | null>(null);
   const [jsonEditorColumn, setJsonEditorColumn] = useState("");
   const previewRef = useRef<HTMLHeadingElement | null>(null);
-  const editRef = useRef<HTMLElement | null>(null);
+  // The row an edit was opened from; the edit view grows out of it.
+  const editOrigin = useRef<HTMLElement | null>(null);
   const sqlEditorRef = useRef<HTMLTextAreaElement | null>(null);
   const statusRequest = useRef(0);
-  const databaseStatusTitleId = useId();
   const databasePasswordResult = databasePasswordState.result;
-  async function loadTables() { setTables(await databaseApi.tables(schema)); }
+  const selectedRef = useRef("");
+  async function loadTables() {
+    const list = await databaseApi.tables(schema);
+    setTables(list);
+    return list;
+  }
   useEffect(() => {
-    loadTables().catch(() => undefined);
+    let active = true;
+    loadTables().then((list) => {
+      if (!active || selectedRef.current || !list.length || (embeddedWidgetId && embeddedWidgetId !== "database.tables")) return;
+      // Start on the table admins look up most, or on the first one.
+      void open(String((list.find((table) => /^player(s|_state)$/.test(table.name)) || list[0]).name), false);
+    }).catch(() => undefined);
     if (!embeddedWidgetId || embeddedWidgetId === "database.controls") void loadDatabaseStatus();
-    if (import.meta.env.VITE_CONSOLE_PREVIEW === "true") void open("players");
+    if (!embeddedWidgetId || embeddedWidgetId === "database.sql") void Promise.resolve().then(() => databaseApi.routines(schema)).then((list) => { if (active) setRoutines(list || []); }).catch(() => undefined);
+    return () => { active = false; };
   }, []);
+  // The left field finds tables by name at once and by column name through the server.
+  useEffect(() => {
+    const term = tableSearch.trim();
+    setColumnHits([]);
+    if (term.length < 2) return undefined;
+    let active = true;
+    const timer = window.setTimeout(() => { void Promise.resolve().then(() => databaseApi.search(term)).then((rows) => { if (active && Array.isArray(rows)) setColumnHits(rows); }).catch(() => undefined); }, 300);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [tableSearch]);
+  useEffect(() => {
+    if (!selected) return undefined;
+    const next = buildColumnFilterTree(columnSearch);
+    if (JSON.stringify(next) === JSON.stringify(previewFilter)) return undefined;
+    const timer = window.setTimeout(() => { void applyRowSearch(next); }, 400);
+    return () => window.clearTimeout(timer);
+  }, [columnSearch, selected]);
   useEffect(() => {
     let cancelled = false;
     if (!databasePasswordState.taskId || databasePasswordState.result?.status !== "running") return undefined;
@@ -233,7 +271,8 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
     setDatabasePasswordState(next);
     persistDatabasePasswordState(next);
   }
-  async function open(table: string) {
+  async function open(table: string, reveal = true) {
+    selectedRef.current = table;
     setSelected(table);
     setEditRow(null);
     setEditResult(null);
@@ -243,15 +282,19 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
     setTableTotalCount("");
     setPreviewPage(0);
     setPreviewError("");
-    columnsSort.reset();
     previewSort.reset();
     setColumnSearch("");
     setPreviewFilter(null);
     void databaseApi.count(schema, table).then((result) => setTableTotalCount(String(result.count))).catch(() => undefined);
     await refreshTablePreview(table, 0, previewPageSize, null);
-    window.setTimeout(() => previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+    if (reveal) window.setTimeout(() => {
+      // Beside the table list nothing has to move; below it (phones) the preview comes into view.
+      const heading = previewRef.current;
+      if (heading && heading.getBoundingClientRect().top > window.innerHeight * .6) heading.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 50);
   }
   async function refreshTablePreview(table: string, page = previewPage, pageSize = previewPageSize, filter = previewFilter) {
+    const request = ++previewRequest.current;
     setPreviewLoading(true);
     setPreviewError("");
     try {
@@ -264,17 +307,20 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
       const totalPages = Math.max(1, Math.ceil(rowCount / safePageSize));
       const safePage = Math.max(0, Math.min(page, totalPages - 1));
       const nextPreview = rowCount > 0 ? await databaseApi.preview(schema, table, safePageSize, safePage * safePageSize, filter) : { columns: [], rows: [] };
+      // Another table or search was asked for meanwhile.
+      if (request !== previewRequest.current) return;
       setPreview(nextPreview);
       setColumns(nextColumns);
       setCount(String(nextCount.count));
       setPreviewPage(safePage);
       setPreviewPageSize(safePageSize);
     } catch (error) {
+      if (request !== previewRequest.current) return;
       setPreview(null);
       setColumns([]);
       setPreviewError(error instanceof Error ? error.message : String(error));
     } finally {
-      setPreviewLoading(false);
+      if (request === previewRequest.current) setPreviewLoading(false);
     }
   }
   async function goToPreviewPage(page: number) {
@@ -289,49 +335,27 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
     previewSort.reset();
     if (selected) await refreshTablePreview(selected, 0, nextPageSize);
   }
-  async function runColumnSearch() {
-    if (!selected || previewLoading) return;
-    const nextFilter = buildColumnFilterTree(columnSearch);
+  async function applyRowSearch(nextFilter: ColumnFilterTree | null) {
     setPreviewFilter(nextFilter);
     setPreviewPage(0);
     previewSort.reset();
     await refreshTablePreview(selected, 0, previewPageSize, nextFilter);
-  }
-  async function clearColumnSearch() {
-    setColumnSearch("");
-    if (!previewFilter) return;
-    setPreviewFilter(null);
-    setPreviewPage(0);
-    previewSort.reset();
-    if (selected) await refreshTablePreview(selected, 0, previewPageSize, null);
   }
   async function loadDatabaseStatus() {
     const request = ++statusRequest.current;
     setDatabaseStatusLoading(true);
     setDatabaseStatusError("");
     try {
-      const status = await databaseApi.status();
+      const status = await statusTimer.time(() => databaseApi.status());
       if (request === statusRequest.current) setDatabaseStatus(status);
+      return status.connected === true;
     } catch (error) {
-      if (request !== statusRequest.current) return;
+      if (request !== statusRequest.current) return false;
       setDatabaseStatus(null);
       setDatabaseStatusError(error instanceof Error ? error.message : String(error));
+      return false;
     } finally {
       if (request === statusRequest.current) setDatabaseStatusLoading(false);
-    }
-  }
-  function toggleTunnelPanel() {
-    const nextOpen = !tunnelPanelOpen;
-    setTunnelPanelOpen(nextOpen);
-    setTunnelCopyResult("");
-    if (nextOpen && databaseStatus?.connected !== true && !databaseStatusLoading) void loadDatabaseStatus();
-  }
-  async function copyTunnelCommand(command: string) {
-    try {
-      await copyText(command);
-      setTunnelCopyResult("Copied");
-    } catch {
-      setTunnelCopyResult("Copy failed. Select the command manually.");
     }
   }
   async function changeDatabasePassword() {
@@ -355,11 +379,11 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
       updateDatabasePasswordState({ result: { status: "failed", title: "Password Change Failed", message: error instanceof Error ? error.message : String(error) } });
     }
   }
-  function startEdit(row: Record<string, unknown>) {
+  function startEdit(row: Record<string, unknown>, origin: HTMLElement) {
+    editOrigin.current = origin;
     setEditRow(row);
     setEditResult(null);
     setEditValues(Object.fromEntries(databasePreviewColumns(preview).map((column) => [column, serializeEditableDbValue(row[column])])));
-    window.setTimeout(() => editRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   }
   async function saveEditedRow() {
     if (!selected || !editRow) return;
@@ -397,7 +421,7 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
     // Clearing the old result also cancels its 5-second hide timer, so it cannot hide this run's own result.
     setQueryResult(null);
     try {
-      setQueryResult(await databaseApi.query(sql));
+      setQueryResult(await queryTimer.time(() => databaseApi.query(sql)));
     } catch (error) {
       setQueryResult(null);
       setQueryError(error instanceof Error ? error.message : String(error));
@@ -414,7 +438,7 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
     setQueryError("");
     setQueryResult(null);
     try {
-      const result = await databaseApi.export(sql);
+      const result = await queryTimer.time(() => databaseApi.export(sql));
       setQueryResult(result);
       downloadText("query-export.json", JSON.stringify(result, null, 2));
     } catch (error) {
@@ -431,6 +455,8 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
   }
   function createSqlQuery(query: string) {
     setSql(query);
+    setDetail("");
+    if (!embeddedWidgetId) databaseTabs.select("sql");
     window.requestAnimationFrame(() => {
       sqlEditorRef.current?.focus();
       const cursor = query.length;
@@ -460,193 +486,173 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
   const queryRows = (queryResult?.rows || []).map((row) => omitInternalRowFields(row));
   const queryAffectedRows = Number(queryResult?.rowCount ?? queryRows.length);
   const tableSearchTerm = tableSearch.trim().toLowerCase();
+  const hitsOf = (name: string) => tableSearchTerm ? columnHits.filter((hit) => hit.schema === schema && hit.table === name && String(hit.column).toLowerCase().includes(tableSearchTerm)).map((hit) => String(hit.column)) : [];
   const filteredTables = tableSearchTerm
-    ? tables.filter((table) => `${String(table.schema || "")}.${String(table.name || "")}`.toLowerCase().includes(tableSearchTerm))
+    ? tables.filter((table) => `${String(table.schema || "")}.${String(table.name || "")}`.toLowerCase().includes(tableSearchTerm) || hitsOf(String(table.name)).length > 0)
     : tables;
-  const columnSearchTerm = columnSearch.trim().toLowerCase();
-  const filteredColumnsMeta = columnSearchTerm
-    ? columns.filter((column) => String(column.name || "").toLowerCase().includes(columnSearchTerm))
-    : columns;
+  // Column names of other schemas, for example public: they open as a query.
+  const foreignHits = tableSearchTerm ? [...new Set(columnHits.filter((hit) => hit.schema !== schema).map((hit) => `${String(hit.schema)}.${String(hit.table)}`))].slice(0, 12) : [];
   const tablesSort = useSortableRows(filteredTables);
-  const columnsSort = useSortableRows(filteredColumnsMeta);
   const previewSort = useSortableRows(previewRows);
   const searchSort = useSortableRows(searchRows);
   const querySort = useSortableRows(queryRows);
   const databaseTabs = usePageTabs("arrakis.databaseTab", DATABASE_TABS);
   const shows = (widgetId: string) => embeddedWidgetId ? widgetId === embeddedWidgetId : databaseTabs.shows(widgetId);
-  return <LayoutZone page="Database" className="panel">
-    {!embeddedWidgetId && <h2 className="wide">Database Browser</h2>}
-    {!embeddedWidgetId && <section className="action-section database-connection-card wide" aria-labelledby={databaseStatusTitleId}>
-      <div className="panel-title">
-        <div className="database-connection-heading">
-          <h3 id={databaseStatusTitleId}>Database Status</h3>
-          <span role="status"><StatusPill value={databaseStatusLoading ? "Checking" : databaseConnected ? "Connected" : "Disconnected"} /></span>
-        </div>
-        {databaseConnected && <div className="database-connection-summary"><KeyValueGrid items={[
-          ["Database", databaseServer?.current_database || databaseConfig?.database || "Unknown"],
-          ["Dune Tables", databaseStatus?.duneTableCount ?? "Unknown"]
-        ]} /></div>}
-        <button disabled={databaseStatusLoading} onClick={() => void loadDatabaseStatus()}>Refresh Status</button>
-      </div>
-      {!databaseStatusLoading && !databaseConnected && <p className="danger-note">{connectionError || "The Console could not connect to the database."}</p>}
-      {databaseConnected && <details className="technical-details">
-        <summary>Connection Details</summary>
-        <KeyValueGrid items={[
-          ["User", databaseServer?.current_user || databaseConfig?.user],
-          ["Host", databaseConfig?.host],
-          ["Port", databaseConfig?.port],
-          ["PostgreSQL Version", databaseServer?.version]
-        ]} />
-      </details>}
-    </section>}
-    {!embeddedWidgetId && !databaseTabs.layoutEditMode && <PageTabBar tabs={DATABASE_TABS} active={databaseTabs.active} onSelect={databaseTabs.select} label="Database sections" idPrefix="database-tab" />}
-    {shows("database.controls") && <LayoutWidget id="database.controls" widgetTitle="Database Access">
-    <div className="action-row"><button onClick={() => setPasswordPanelOpen((open) => !open)}>Change Password</button><button onClick={toggleTunnelPanel}>SSH Tunnel Access</button></div>
-    {passwordPanelOpen && <section className="result-panel database-password-panel">
-      <div className="panel-title database-status-title"><strong>Change Database Password</strong><StatusPill value={databasePasswordResult?.status === "failed" ? "Failed" : databasePasswordResult?.status === "succeeded" ? "Saved" : "Info"} /></div>
-      {showDefaultDatabasePasswordNote && <p className="muted">The default password is "dune".</p>}
-      <div className="action-line">
-        <label className="wide-field">New Password<SecretInput value={databasePassword} onChange={(event) => setDatabasePassword(event.target.value)} placeholder="New password" /></label>
-        <label className="wide-field">Confirm Password<SecretInput value={databasePasswordConfirm} onChange={(event) => setDatabasePasswordConfirm(event.target.value)} placeholder="Confirm password" /></label>
-        <button disabled={databasePasswordResult?.status === "running"} onClick={changeDatabasePassword}>Save Password</button>
-      </div>
-      {databasePasswordResult && <span className={`inline-task-result result-${databasePasswordResult.status === "succeeded" ? "ok" : databasePasswordResult.status === "failed" ? "fail" : "running"}`}>
-        <strong className={databasePasswordResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(databasePasswordResult.title, databasePasswordResult.status === "running")}</strong>
-        {databasePasswordResult.message && <span className="inline-task-message">{formatResultMessage(databasePasswordResult.message)}</span>}
-      </span>}
-    </section>}
-    {tunnelPanelOpen && <section className="result-panel database-tunnel-panel">
-      <div className="panel-title database-status-title"><strong>SSH Tunnel Access</strong><StatusPill value={databaseStatusLoading ? "Checking" : tunnelAccess?.available ? "Loopback Only" : "Unavailable"} /></div>
-      <p>Connect DBeaver or another PostgreSQL application without exposing the database to your network. PostgreSQL remains bound to the server loopback interface, and the encrypted SSH connection carries database traffic.</p>
-      {databaseStatusLoading && <p className="muted">Checking the database listener...</p>}
-      {!databaseStatusLoading && !databaseConnected && <p className="danger-note">{connectionError || "The Console could not connect to the database."}</p>}
-      {!databaseStatusLoading && databaseConnected && tunnelAccess?.available === true && <>
-        {databaseStatus?.usesDefaultPassword !== false && <p className="danger-note">Change the default database password before connecting an external database tool.</p>}
-        <ol className="database-tunnel-steps">
-          <li><div><strong>Choose a port on your computer</strong><p>Keep <code>15432</code> unless another application on your computer already uses it. This does not change the server’s database port.</p></div>
-            <label>Local Port<input inputMode="numeric" value={tunnelLocalPort} onChange={(event) => setTunnelLocalPort(event.target.value.replace(/\D/g, "").slice(0, 5))} /></label>
-          </li>
-          <li><div><strong>Run the command on the computer running DBeaver</strong><p>Do not run it inside the Dune server’s SSH terminal. Replace <code>your-user</code> with the server’s SSH username and <code>your-server</code> with its LAN IP, VPN address, hostname, or public SSH address.</p></div>
-            <div className="database-tunnel-command"><div className="database-tunnel-command-control"><input readOnly value={tunnelCommand} aria-label="SSH tunnel command" onFocus={(event) => event.currentTarget.select()} /><button onClick={() => void copyTunnelCommand(tunnelCommand)}>Copy</button></div></div>
-          </li>
-          <li><div><strong>Authenticate and keep the terminal open</strong><p>Enter the server’s SSH password when prompted. Password characters will not appear while typing. A blank terminal after login means the tunnel is active; close it with <code>Ctrl+C</code> when finished.</p></div>
-            <div className="database-tunnel-check"><span>Optional Windows check</span><code>Test-NetConnection 127.0.0.1 -Port {safeTunnelLocalPort}</code></div>
-          </li>
-          <li><div><strong>Connect DBeaver to PostgreSQL</strong><p>Select PostgreSQL and use these values. Leave DBeaver’s built-in SSH tab disabled because the separate terminal already provides the tunnel.</p></div>
-            <KeyValueGrid items={[
-              ["Host", "127.0.0.1"],
-              ["Port", safeTunnelLocalPort],
-              ["Database", tunnelDatabase],
-              ["Username", tunnelUser],
-              ["Password", "Your Dune database password"]
-            ]} />
-          </li>
-        </ol>
-        <p className="database-tunnel-security-note"><strong>External access:</strong> use a VPN address or an SSH-reachable public hostname. Never forward or expose PostgreSQL port <code>{tunnelRemotePort}</code> on your router.</p>
-        {tunnelCopyResult && <span className="muted" role="status">{tunnelCopyResult}</span>}
-      </>}
-      {!databaseStatusLoading && databaseConnected && tunnelAccess?.available !== true && <p className="danger-note">The console is using a non-loopback database connection, so tunnel instructions are unavailable. No public binding will be created automatically.</p>}
-    </section>}
-    </LayoutWidget>}
+  const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
+  const canQuery = !embeddedWidgetId;
+  const types = Object.fromEntries(columns.map((column) => [String(column.name), String(column.data_type || "")]));
+  const asJson = (row: Record<string, unknown>) => JSON.stringify(omitInternalRowFields(row), null, 2);
+  const copy = (text: string, done: string) => { void copyText(text).then(() => toast(done), () => toast("Copy Failed", { tone: "danger" })); };
+  const passwordRunning = databasePasswordResult?.status === "running";
+  const editChanged = Boolean(editRow && previewColumns.some((column) => editValues[column] !== serializeEditableDbValue(editRow[column])));
+  const writes = sqlWrites(sql);
+  const runFromKeyboard = (event: KeyboardEvent) => {
+    if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
+    event.preventDefault();
+    // Statements that change data are only started from their button, which has to be held.
+    if (!writes) void runQuery();
+  };
+  const version = String(databaseServer?.version || "").match(/PostgreSQL\s+[\d.]+/)?.[0] || String(databaseServer?.version || "");
+  const connectionFacts: [string, ReactNode][] = [["Host", databaseConfig?.host], ["Port", databaseConfig?.port], ["Database", databaseServer?.current_database || databaseConfig?.database], ["User", databaseServer?.current_user || databaseConfig?.user], ["Version", databaseServer?.version], ["Reachable From", tunnelAccess?.loopbackOnly ? "This Server Only" : ""]].map(([label, value]) => [String(label), value === undefined || value === null ? "" : String(value)]);
+  const passwordNote = databasePasswordResult && <p className={`${databasePasswordResult.status === "failed" ? "sp-note bad" : databasePasswordResult.status === "succeeded" ? "sp-note ok" : "muted"}`} role={databasePasswordResult.status === "failed" ? "alert" : "status"}><strong className={passwordRunning ? "loading-dots" : ""}>{formatResultTitle(databasePasswordResult.title, passwordRunning)}</strong>{databasePasswordResult.message && <span> {formatResultMessage(databasePasswordResult.message)}</span>}</p>;
+
+  return <>
+    {!embeddedWidgetId && <PageHead title="Database" intro="Look up and correct game data. Changes to online players may need a relog.">
+      <Actions secondary={<RunButton busyLabel="Checking…" doneLabel="Connected" run={loadDatabaseStatus}><Activity size={16} aria-hidden="true" />Check Connection</RunButton>} more={[
+        { icon: Info, label: "Connection Details", disabled: !databaseStatus, run: () => setDetail("connection") },
+        { icon: RefreshCw, label: "Refresh Tables", run: () => { void loadTables().catch(() => undefined); } }
+      ]} /></PageHead>}
+    <LayoutZone page="Database" className="sp-database">
+    {!embeddedWidgetId && <div className="sp-flex between sp-database-top">
+      {!databaseTabs.layoutEditMode && <PageTabBar tabs={DATABASE_TABS} active={databaseTabs.active} onSelect={databaseTabs.select} label="Database sections" idPrefix="database-tab" />}
+      <section className="sp-database-health" aria-label="Database Status">{databaseStatusLoading ? <span role="status"><span className="sp-spinner" aria-hidden="true" /> Checking</span> : <>
+        <span role="status" className={databaseConnected ? "sp-ok" : "sp-bad"}>{databaseConnected && <CheckDraw />}<strong>{databaseConnected ? "Connected" : "Disconnected"}</strong></span>
+        {databaseConnected ? <>{version && <span data-no-translate>{version}</span>}<span><span className="sp-num">{String(databaseStatus?.duneTableCount ?? "–")}</span> tables</span><span data-no-translate>{String(databaseServer?.current_database || databaseConfig?.database || "")}</span>{statusTimer.took !== null && <span className="sp-num">Answers in {statusTimer.took} ms</span>}</>
+          : <span>{connectionError || "The Console could not connect to the database."}</span>}</>}</section>
+    </div>}
     {shows("database.tables") && <LayoutWidget id="database.tables" widgetTitle="Tables & Row Preview">
-    <h3>Tables</h3>
-    <div className="action-row database-table-search-row">
-      <NamedInput value={tableSearch} onChange={(event) => setTableSearch(event.target.value)} placeholder="Search table names" />
-      {tableSearch && <button onClick={() => setTableSearch("")}>Clear</button>}
-      <button onClick={() => void loadTables().catch(() => undefined)}>Refresh Tables</button>
+    <div className="sp-database-browser">
+      <section className="sp-card sp-database-side" aria-label="Tables">
+        <div className="sp-database-find"><Search size={16} aria-hidden="true" /><input type="search" value={tableSearch} aria-label="Search Tables and Columns" placeholder="Tables and Columns" onChange={(event) => setTableSearch(event.target.value)} /></div>
+        <div className="sp-database-tables">{tablesSort.sortedRows.map((row) => { const name = String(row.name), hits = hitsOf(name); return <button type="button" key={`${String(row.schema)}.${name}`} aria-current={selected === name || undefined} onClick={() => void open(name)} data-no-translate><Table size={16} aria-hidden="true" /><span><strong>{String(row.schema) !== schema && `${String(row.schema)}.`}{name}</strong>{hits.length > 0 && <small>{hits.join(", ")}</small>}</span><small className="sp-num">{String(row.row_count ?? "")}</small></button>; })}
+          {canQuery && foreignHits.map((name) => <button type="button" key={name} title="Open as a Query" onClick={() => createSqlQuery(`select *\nfrom ${name.split(".").map(quote).join(".")}\nlimit 25`)} data-no-translate><Code size={16} aria-hidden="true" /><span><strong>{name}</strong></span></button>)}
+          {!filteredTables.length && !foreignHits.length && <Empty icon={Search} title="Nothing Found">No table or column has this name.</Empty>}</div>
+      </section>
+      <section className="sp-card flush sp-database-main" aria-busy={previewLoading}>
+        <div className="sp-card-head"><h2 ref={previewRef} data-no-translate={selected ? "" : undefined}>{selected || "Table Preview"}</h2><span className="sp-push sp-flex">
+          {selected && <SearchExpand value={columnSearch} onChange={setColumnSearch} label="Search Rows, or column='value' and/or ..." width={300} />}
+          <MenuButton text="Table Actions" label="Table Actions" items={[
+            { icon: Columns3, label: "Show Columns", disabled: !columns.length, run: () => setDetail("columns") },
+            canQuery && { icon: Code, label: "Query This Table", disabled: !selected, run: () => createSqlQuery(`select *\nfrom ${quote(schema)}.${quote(selected)}\nlimit 25`) },
+            { icon: Download, label: "Export This Page as JSON", disabled: !previewRows.length, run: () => downloadText(`${selected}.json`, JSON.stringify(previewRows.map(omitInternalRowFields), null, 2)) },
+            { icon: RefreshCw, label: "Refresh Tables", run: () => { void loadTables().catch(() => undefined); } },
+            { heading: "Rows per Page" },
+            ...DATABASE_PREVIEW_PAGE_SIZES.map((size) => ({ label: String(size), checked: previewPageSize === size, run: () => { void changePreviewPageSize(String(size)); } })),
+            { heading: "Sort Tables" },
+            ...[["name", "Name"], ["row_count", "Rows"]].map(([column, label]) => ({ label, note: tablesSort.sortColumn === column ? tablesSort.sortDirection === "desc" ? "Descending" : "Ascending" : undefined, checked: tablesSort.sortColumn === column, run: () => tablesSort.onSort(column) }))
+          ]} /></span></div>
+        {editResult && !editRow && <p className={`sp-note ${editResult.status === "failed" ? "bad" : "ok"}`} role="status"><strong>{formatResultTitle(editResult.title)}</strong>{editResult.message && <span>{formatResultMessage(editResult.message)}</span>}</p>}
+        {previewError ? <p className="sp-note bad" role="alert">Preview failed: {formatResultMessage(previewError)}</p>
+          : !selected ? <Empty icon={Table} title="No Table Selected">Select a table to preview and edit rows.</Empty>
+          : !preview ? <div className="sp-database-wait"><LoadingStatus label="Loading Table Rows" />{Array.from({ length: 7 }, (_, index) => <span className="sp-sk" key={index} />)}</div>
+          : previewRows.length ? <DataGrid columns={previewColumns} rows={previewSort.sortedRows} types={types} label={`Rows of ${selected}`} sort={previewSort} onOpen={startEdit} items={(row, origin) => [
+              { icon: Pencil, label: "Edit Row", run: () => startEdit(row, origin) },
+              { icon: Copy, label: `Copy ${previewColumns[0]}`, run: () => copy(shownValue(row[previewColumns[0]]), "Value Copied") },
+              { icon: Code, label: "Copy as JSON", run: () => copy(asJson(row), "Row Copied") }
+            ]} />
+          : <Empty icon={Search} title={previewFilter ? "No Matching Rows" : "This Table Is Empty"}>{previewFilter ? "Try another word, or write column='value'." : "This table has no rows to preview."}</Empty>}
+        {selected && preview && <div className="sp-database-pager"><span className="muted sp-num">{previewRowCount ? <>{previewStartRow.toLocaleString()} to {previewEndRow.toLocaleString()} of {previewRowCount.toLocaleString()} rows</> : "0 rows"}{previewFilter && tableTotalCount && <>, {Number(tableTotalCount).toLocaleString()} in the table</>}</span><div className="sp-flex">
+          {previewTotalPages > 2 && <button type="button" className="sp-btn square sm" aria-label="First Page" disabled={!previewHasPreviousPage || previewLoading} onClick={() => void goToPreviewPage(0)}><ChevronsLeft size={16} aria-hidden="true" /></button>}
+          <button type="button" className="sp-btn square sm" aria-label="Previous Page" disabled={!previewHasPreviousPage || previewLoading} onClick={() => void goToPreviewPage(previewPage - 1)}><ChevronLeft size={16} aria-hidden="true" /></button>
+          <button type="button" className="sp-btn square sm" aria-label="Next Page" disabled={!previewHasNextPage || previewLoading} onClick={() => void goToPreviewPage(previewPage + 1)}><ChevronRight size={16} aria-hidden="true" /></button>
+          {previewTotalPages > 2 && <button type="button" className="sp-btn square sm" aria-label="Last Page" disabled={!previewHasNextPage || previewLoading} onClick={() => void goToPreviewPage(previewTotalPages - 1)}><ChevronsRight size={16} aria-hidden="true" /></button>}</div></div>}
+      </section>
     </div>
-    {filteredTables.length
-      ? <DataTable rows={tablesSort.sortedRows} columns={["schema", "name", "row_count"]} onRowClick={(row) => open(String(row.name))} sortColumn={tablesSort.sortColumn} sortDirection={tablesSort.sortDirection} onSort={tablesSort.onSort} rowKey={(row) => `${String(row.schema)}.${String(row.name)}`} />
-      : <div className="empty database-empty">No matching tables found.</div>}
-    <h3 ref={previewRef}>{selected ? `${schema}.${selected} (${tableTotalCount} rows)` : "Table Preview"}</h3>
-    {!selected && <div className="empty database-empty">No table selected. Select a table to preview and edit rows.</div>}
-    {selected && <section className="database-table-panel">
-      {previewLoading && <div className="empty database-empty">Loading table page...</div>}
-      {previewError && <div className="empty database-empty danger-note">Preview failed: {formatResultMessage(previewError)}</div>}
-{!previewLoading && !previewError && <div className="action-row database-table-search-row">
-  <NamedInput value={columnSearch} onChange={(event) => setColumnSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void runColumnSearch(); }} placeholder="Search columns, or column='value' and/or ..." />
-  <button disabled={previewLoading} onClick={() => void runColumnSearch()}>Search</button>
-  {columnSearch && <button onClick={() => void clearColumnSearch()}>Clear</button>}
-</div>}
-{!previewLoading && !previewError && <div className="database-preview-toolbar">
-  <p className="muted database-preview-count">
-    Showing {previewStartRow.toLocaleString()}-{previewEndRow.toLocaleString()} of {previewRowCount.toLocaleString()} rows.
-  </p>
-  <div className="database-pagination-controls">
-    <label className="compact-select">Rows<select value={String(previewPageSize)} onChange={(event) => { void changePreviewPageSize(event.target.value); }}>
-      {DATABASE_PREVIEW_PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
-    </select></label>
-    <button disabled={!previewHasPreviousPage || previewLoading} onClick={() => void goToPreviewPage(0)}>First</button>
-    <button disabled={!previewHasPreviousPage || previewLoading} onClick={() => void goToPreviewPage(previewPage - 1)}>Previous</button>
-    <span className="muted database-page-indicator">Page {(previewPage + 1).toLocaleString()} of {previewTotalPages.toLocaleString()}</span>
-    <button disabled={!previewHasNextPage || previewLoading} onClick={() => void goToPreviewPage(previewPage + 1)}>Next</button>
-    <button disabled={!previewHasNextPage || previewLoading} onClick={() => void goToPreviewPage(previewTotalPages - 1)}>Last</button>
-  </div>
-</div>}
-      <details className="technical-details">
-        <summary>Columns</summary>
-        <DataTable rows={columnsSort.sortedRows} emptyMessage={columnSearchTerm ? "No matching columns found." : "No columns found."} sortColumn={columnsSort.sortColumn} sortDirection={columnsSort.sortDirection} onSort={columnsSort.onSort} />
-      </details>
-      {!previewLoading && !previewError && (previewRows.length
-        ? <DataTable rows={previewSort.sortedRows} columns={previewColumns} action={(row) => <button onClick={(event) => { event.stopPropagation(); startEdit(row); }}>Edit</button>} actionClassName="database-preview-actions" tableClassName="database-preview-table" sortColumn={previewSort.sortColumn} sortDirection={previewSort.sortDirection} onSort={previewSort.onSort} rowKey={(row) => String(row.__rowid)} />
-        : <div className="empty database-empty">{previewFilter ? "No matching rows found." : "This table has no rows to preview."}</div>)}
-      {!editRow && editResult && <section className={`result-panel ${editResult.status === "running" ? "" : "transient-result"} ${editResult.status === "succeeded" ? "result-ok" : editResult.status === "failed" ? "result-fail" : "result-running"}`}>
-        <div className="panel-title"><strong>{formatResultTitle(editResult.title, editResult.status === "running")}</strong><StatusPill value={editResult.status === "succeeded" ? "Saved" : editResult.status === "failed" ? "Failed" : "Saving"} /></div>
-        {editResult.message && <p>{formatResultMessage(editResult.message)}</p>}
-      </section>}
-      {editRow && <section ref={editRef} className="result-panel database-edit-panel">
-        <div className="panel-title"><strong>Edit Row</strong><StatusPill value={editResult?.status === "failed" ? "Failed" : editResult?.status === "succeeded" ? "Saved" : "Editing"} /></div>
+    {editRow && <Expand inline origin={editOrigin.current} label="Edit Row" width={720} height={Math.min(760, 230 + Math.ceil(previewColumns.length / 3) * 100 + previewColumns.filter((column) => isJsonDatabaseColumn(columns, column)).length * 130)} onClose={() => { setEditRow(null); setEditResult(null); }}
+      header={<div className="sp-database-edithead"><h2 data-no-translate>{selected}</h2><span className="muted sp-num" data-no-translate>{previewColumns[0]} {shownValue(editRow[previewColumns[0]])}</span></div>}>
+      <form className="sp-stack" onSubmit={(event) => { event.preventDefault(); void saveEditedRow(); }}>
+        <div className="sp-form" data-stage="">{previewColumns.filter((column) => !isJsonDatabaseColumn(columns, column)).map((column) => {
+          const long = /\n/.test(serializeEditableDbValue(editRow[column])) || serializeEditableDbValue(editRow[column]).length > 120;
+          const change = (value: string) => setEditValues({ ...editValues, [column]: value });
+          return <label className="sp-field" key={column}><span data-no-translate>{column}</span>{long ? <textarea rows={3} value={editValues[column] || ""} onChange={(event) => change(event.target.value)} /> : <input value={editValues[column] || ""} onChange={(event) => change(event.target.value)} />}<small data-no-translate>{types[column]}</small></label>;
+        })}</div>
+        {previewColumns.filter((column) => isJsonDatabaseColumn(columns, column)).map((column) => <div className="sp-field" key={column}><span className="sp-flex between"><label htmlFor={`edit-${column}`} data-no-translate>{column}</label><button type="button" className="sp-btn ghost sm" onClick={() => setJsonEditorColumn(column)}>Open Large JSON Editor</button></span><textarea id={`edit-${column}`} className="sp-mono" rows={4} value={editValues[column] || ""} onChange={(event) => setEditValues({ ...editValues, [column]: event.target.value })} /><small data-no-translate>{types[column]}</small></div>)}
         <p className="muted">Database edits may require relog or map/server restart.</p>
-        <div className="database-edit-grid">
-          {previewColumns.map((column) => {
-            const jsonColumn = isJsonDatabaseColumn(columns, column);
-            return <label className={jsonColumn ? "database-json-field" : ""} key={column}>
-              <span className="database-edit-label">{column}{jsonColumn && <small>JSON</small>}</span>
-              <textarea rows={jsonColumn ? 5 : 2} value={editValues[column] || ""} onChange={(event) => setEditValues({ ...editValues, [column]: event.target.value })} />
-              {jsonColumn && <button type="button" onClick={() => setJsonEditorColumn(column)}>Open Large JSON Editor</button>}
-            </label>;
-          })}
-        </div>
-        <div className="action-line">
-          <button disabled={editResult?.status === "running"} onClick={saveEditedRow}>Save Row</button>
-          <button onClick={() => setEditRow(null)}>Cancel</button>
-        </div>
-        {editResult && <span className={`inline-task-result result-${editResult.status === "succeeded" ? "ok" : editResult.status === "failed" ? "fail" : "running"}`}>
-          <strong className={editResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(editResult.title, editResult.status === "running")}</strong>
-          {editResult.message && <span className="inline-task-message">{formatResultMessage(editResult.message)}</span>}
-        </span>}
-      </section>}
-      {jsonEditorColumn && <JsonValueEditor
-        column={jsonEditorColumn}
-        value={editValues[jsonEditorColumn] || ""}
-        onApply={(value) => setEditValues((current) => ({ ...current, [jsonEditorColumn]: value }))}
-        onClose={() => setJsonEditorColumn("")}
-      />}
-    </section>}
+        {editResult?.status === "failed" && <p className="sp-note bad" role="alert"><strong>{formatResultTitle(editResult.title)}</strong> <span>{editResult.message && formatResultMessage(editResult.message)}</span></p>}
+        <div className="sp-flex between"><button type="button" className="sp-btn" onClick={() => copy(asJson(editRow), "Row Copied")}><Copy size={16} aria-hidden="true" />Copy as JSON</button>
+          <button type="submit" className="sp-btn primary" disabled={editResult?.status === "running" || !editChanged}>{editResult?.status === "running" ? <><span className="sp-spinner" aria-hidden="true" />Saving…</> : <><Save size={16} aria-hidden="true" />Save Row</>}</button></div>
+      </form></Expand>}
+    {jsonEditorColumn && <JsonValueEditor
+      column={jsonEditorColumn}
+      value={editValues[jsonEditorColumn] || ""}
+      onApply={(value) => setEditValues((current) => ({ ...current, [jsonEditorColumn]: value }))}
+      onClose={() => setJsonEditorColumn("")}
+    />}
     </LayoutWidget>}
-    {shows("database.search") && <LayoutWidget id="database.search" widgetTitle="Global Column Search">
-    <h3>Search Tables and Columns</h3>
-    <div className="action-row"><NamedInput value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search tables or columns" /><button onClick={searchColumns}>Search</button></div>
-    {searchRan && (searchRows.length ? <DataTable rows={searchSort.sortedRows} sortColumn={searchSort.sortColumn} sortDirection={searchSort.sortDirection} onSort={searchSort.onSort} /> : <div className="empty database-empty">No matching tables or columns found.</div>)}
+    {!plain && shows("database.search") && <LayoutWidget id="database.search" widgetTitle="Global Column Search">
+      <form className="sp-card sp-stack-s" onSubmit={(event) => { event.preventDefault(); void searchColumns(); }}>
+        <h2>Search Tables and Columns</h2>
+        <div className="sp-flex"><input type="search" aria-label="Table or Column" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tables and Columns" /><button type="submit" className="sp-btn">Search</button></div>
+        {searchRan && (searchRows.length ? <DataTable rows={searchSort.sortedRows} sortColumn={searchSort.sortColumn} sortDirection={searchSort.sortDirection} onSort={searchSort.onSort} /> : <p className="muted">No matching tables or columns found.</p>)}
+      </form>
     </LayoutWidget>}
     {shows("database.sql") && <LayoutWidget id="database.sql" widgetTitle="Database Objects & SQL Console">
-    <div className="database-sql-layout">
-      <section className="action-section database-advanced-section">
-        <h3>SQL Console</h3>
-        <textarea aria-label="SQL Query" ref={sqlEditorRef} value={sql} onChange={(event) => setSql(event.target.value)} rows={5} />
-        <div className="action-row"><button disabled={Boolean(queryBusy)} onClick={runQuery}>{queryBusy === "query" ? "Running…" : "Run Query"}</button><button disabled={Boolean(queryBusy)} onClick={exportQueryJson}>Export Query JSON</button></div>
-        {queryRan && queryError && <div className="empty database-empty danger-note">{formatResultMessage(`Query failed: ${queryError}`)}</div>}
-        {queryRan && !queryError && queryResult && (queryRows.length
-          ? <DataTable rows={querySort.sortedRows} columns={queryColumns} sortColumn={querySort.sortColumn} sortDirection={querySort.sortDirection} onSort={querySort.onSort} />
-          : <div className="result-panel transient-result result-ok database-query-result">Query completed. Rows affected: {queryAffectedRows}.</div>)}
-      </section>
-      <section className="action-section database-schema-section">
-        <h3>Database Objects</h3>
-        <DatabaseSchemaBrowser schema={schema} tables={tables} onCreateQuery={createSqlQuery} />
-      </section>
+    <div className="sp-cols" style={{ "--sp-a": "2.3fr", "--sp-b": "1fr" } as CSSProperties}>
+      <div className="sp-stack">
+        <section className="sp-card flush sp-database-editor" aria-label="SQL Console">
+          <div className="sp-database-code"><pre aria-hidden="true"><SqlText sql={sql} /></pre><textarea aria-label="SQL Query" spellCheck={false} ref={sqlEditorRef} value={sql} onChange={(event) => setSql(event.target.value)} onKeyDown={runFromKeyboard} /></div>
+          <div className="sp-database-foot"><span className="muted">{writes ? "This changes data. A safety backup is created first." : "Reads data only."}</span><span className="sp-push sp-flex"><button type="button" className="sp-btn ghost" aria-label="Export Query JSON" disabled={Boolean(queryBusy)} onClick={exportQueryJson}><Download size={16} aria-hidden="true" />Export JSON</button>
+            {writes && queryBusy !== "query" ? <HoldButton disabled={Boolean(queryBusy)} onConfirm={() => { void runQuery(); }}>Hold to Run</HoldButton>
+              : <button type="button" className="sp-btn primary" aria-label={queryBusy === "query" ? undefined : "Run Query"} disabled={Boolean(queryBusy)} onClick={runQuery}>{queryBusy === "query" ? <><span className="sp-spinner" aria-hidden="true" />Running…</> : <><Play size={16} aria-hidden="true" />Run Query<kbd>⌘↵</kbd></>}</button>}</span></div>
+        </section>
+        <section className="sp-card flush sp-database-result" aria-label="Query Result" aria-live="polite">
+          {queryRan && queryError ? <><div className="sp-card-head"><h2>Query Failed</h2></div><p className="sp-note bad" role="alert">{formatResultMessage(`Query failed: ${queryError}`)}</p></>
+            : queryRan && queryResult ? <><div className="sp-card-head"><h2>{queryRows.length ? <><span className="sp-num">{queryRows.length.toLocaleString()}</span> {queryRows.length === 1 ? "Row" : "Rows"}</> : "Query Finished"}</h2>{queryTimer.took !== null && <span className="muted sp-num">{queryTimer.took} ms</span>}</div>
+              {queryRows.length ? <DataGrid columns={queryColumns?.length ? queryColumns : Object.keys(queryRows[0])} rows={querySort.sortedRows} label="Rows of the Query" sort={querySort} /> : <p className="sp-database-done muted">Query completed. Rows affected: {queryAffectedRows}.</p>}</>
+            : <Empty icon={Terminal} title={queryBusy ? "Running" : "No Result Yet"}>{queryBusy ? "The database is working on it." : "Run a query to see its rows here."}</Empty>}
+        </section>
+      </div>
+      <aside className="sp-stack">
+        <section className="sp-card"><div className="sp-card-head"><Bookmark size={18} aria-hidden="true" /><h2>Examples</h2></div><div className="sp-database-picks">{EXAMPLES.map((example) => <button type="button" key={example.title} onClick={() => setSql(example.sql)}>{example.title}<ArrowRight size={15} aria-hidden="true" /></button>)}</div></section>
+        <section className="sp-card"><div className="sp-card-head"><Code size={18} aria-hidden="true" /><h2>Functions</h2></div><div className="sp-database-picks">{routines.slice(0, 6).map((item) => <button type="button" className="sp-mono" key={item.oid} data-no-translate onClick={() => {
+          setRoutine({ item, definition: null });
+          void databaseApi.routineDefinition(item.oid).then((definition) => setRoutine((current) => current?.item.oid === item.oid ? { item, definition } : current)).catch(() => undefined);
+        }}>{item.name}<ArrowRight size={15} aria-hidden="true" /></button>)}<button type="button" onClick={() => setDetail("objects")}>All Database Objects<ArrowRight size={15} aria-hidden="true" /></button></div></section>
+      </aside>
     </div>
     </LayoutWidget>}
-  </LayoutZone>;
+    {shows("database.controls") && <LayoutWidget id="database.controls" widgetTitle="Database Access">
+    <div className="sp-stack">
+      <section className="sp-card sp-stack"><div className="sp-card-head"><Terminal size={18} aria-hidden="true" /><h2>Connect DBeaver or Another App</h2></div>
+        <p className="muted">The database only listens on the server itself. An SSH tunnel brings it to your computer without opening a port.</p>
+        {databaseStatusLoading ? <p className="muted">Checking the database listener...</p>
+          : !databaseConnected ? <p className="sp-note bad">{connectionError || "The Console could not connect to the database."}</p>
+          : tunnelAccess?.available !== true ? <p className="sp-note bad">The console is using a non-loopback database connection, so tunnel instructions are unavailable. No public binding will be created automatically.</p> : <>
+          {databaseStatus?.usesDefaultPassword !== false && <p className="sp-note bad">Change the default database password before connecting an external database tool.</p>}
+          <ol className="sp-database-how">
+            <li><div><strong>Pick a Free Port on Your Computer</strong><input className="sp-num" inputMode="numeric" aria-label="Local Port" value={tunnelLocalPort} onChange={(event) => setTunnelLocalPort(event.target.value.replace(/\D/g, "").slice(0, 5))} /><small>Keep 15432 unless another application already uses it.</small></div></li>
+            <li><div><strong>Run This on Your Computer</strong><div className="sp-database-cmd"><input readOnly value={tunnelCommand} aria-label="SSH tunnel command" dir="ltr" onFocus={(event) => event.currentTarget.select()} /><RunButton className="sp-btn sm" busyLabel="Copying…" doneLabel="Copied" run={() => copyText(tunnelCommand)} onError={() => toast("Copy failed. Select the command manually.", { tone: "danger" })}><Copy size={15} aria-hidden="true" />Copy</RunButton></div>
+              <small>Replace <code>your-user</code> and <code>your-server</code> with the SSH login of this server. Characters do not appear while you type the password. Keep the terminal open: a blank terminal means the tunnel is active, and Ctrl+C closes it.</small></div></li>
+            <li><div><strong>Create a PostgreSQL Connection</strong><Facts items={[["Host", "127.0.0.1"], ["Port", safeTunnelLocalPort], ["Database", tunnelDatabase], ["User", tunnelUser], ["Password", "Your Dune Database Password"]]} /><small>Leave the SSH tab of DBeaver disabled, the terminal already provides the tunnel.</small></div></li>
+          </ol>
+          <details className="sp-more"><summary>Test the Tunnel and Connect From Outside</summary><div className="sp-stack-s"><p className="muted">Optional Windows check: <code>Test-NetConnection 127.0.0.1 -Port {safeTunnelLocalPort}</code></p><p className="muted">From outside your network use a VPN address or an SSH-reachable public hostname. Never forward or expose PostgreSQL port <code>{tunnelRemotePort}</code> on your router.</p></div></details>
+        </>}</section>
+      <form className="sp-card sp-stack" onSubmit={(event) => { event.preventDefault(); void changeDatabasePassword(); }}><div className="sp-card-head"><Key size={18} aria-hidden="true" /><h2>Database Password</h2></div>
+        <p className="muted">All services restart once to use the new password.{showDefaultDatabasePasswordNote && <> <span>The default password is "dune".</span></>}</p>
+        <div className="sp-form sp-database-password"><label className="sp-field"><span>New Password</span><SecretInput value={databasePassword} onChange={(event) => setDatabasePassword(event.target.value)} /><small>At least 4 characters.</small></label>
+        <label className="sp-field"><span>Repeat Password</span><SecretInput value={databasePasswordConfirm} onChange={(event) => setDatabasePasswordConfirm(event.target.value)} /></label>
+        <button type="submit" className="sp-btn" disabled={passwordRunning || !databasePassword}>Change Password</button></div>
+        {passwordNote}</form>
+    </div>
+    </LayoutWidget>}
+    </LayoutZone>
+    {detail === "connection" && <Dialog title="Connection Details" onClose={() => setDetail("")}><Facts items={connectionFacts} /></Dialog>}
+    {detail === "columns" && <Dialog title={`Columns of ${selected}`} width={620} onClose={() => setDetail("")}><div className="sp-rows sp-database-columns">{columns.map((column) => <div className="sp-row" key={String(column.name)}><span className="sp-mono" data-no-translate>{String(column.name)}</span><span className="muted" data-no-translate title={column.column_default ? String(column.column_default) : undefined}>{String(column.data_type || "")}</span><span className="right">{/^NO$/i.test(String(column.is_nullable)) && <span className="sp-badge">Required</span>}</span></div>)}</div></Dialog>}
+    {detail === "objects" && <Dialog title="Database Objects" width={980} onClose={() => setDetail("")}><DatabaseSchemaBrowser schema={schema} tables={tables} onCreateQuery={createSqlQuery} /></Dialog>}
+    {routine && <Dialog title={routine.item.name} width={680} onClose={() => setRoutine(null)} footer={<button type="button" className="sp-btn primary" onClick={() => { setRoutine(null); createSqlQuery(`${routine.item.kind === "procedure" ? "call" : "select"} ${quote(routine.item.schema)}.${quote(routine.item.name)}(${routine.item.arguments ? `/* ${routine.item.arguments} */` : ""})`); }}>Use in Query</button>}>
+      {routine.item.description && <p className="muted">{routine.item.description}</p>}<Facts items={[["Arguments", routine.item.arguments || "None"], ["Returns", routine.item.result_type || "Nothing"], ["Language", routine.item.language], ["Owner", routine.item.owner]]} />
+      <pre className="sp-database-def">{routine.definition ? routine.definition.definition : <span className="loading-dots">Loading Definition</span>}</pre></Dialog>}
+  </>;
 }
 
 function normalizeDatabasePreviewPageSize(value: unknown) {
