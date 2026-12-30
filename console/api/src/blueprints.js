@@ -127,9 +127,41 @@ function optionalNonnegativeInteger(value) {
   return Number.isInteger(number) && number >= 0 ? number : null;
 }
 
+function invalidBlueprint(message) {
+  return Object.assign(new Error(message), { statusCode: 400 });
+}
+
+function importId(value, label) {
+  if (value == null || value === "") return null;
+  if ((typeof value !== "number" && !(typeof value === "string" && /^\d+$/.test(value))) ||
+      !Number.isSafeInteger(Number(value)) || Number(value) < 0 || Number(value) > 2147483647) {
+    throw invalidBlueprint(`Invalid ${label} ID.`);
+  }
+  return Number(value);
+}
+
+function checkPiece(piece, label) {
+  const type = piece?.building_type;
+  if (typeof type !== "string" || !type.trim() || type.length > 256 || type.includes("\0")) {
+    throw invalidBlueprint(`Invalid building type for ${label}.`);
+  }
+  // The game reads a fixed number of real values. PostgreSQL also accepts
+  // non-finite reals and array literals with extra elements.
+  const fields = label === "instance" ? ["x", "y", "z", "rotation"] : ["x", "y", "z", "rx", "ry", "rz"];
+  for (const key of fields) {
+    const value = piece[key];
+    if (label === "placeable" && key.startsWith("r") && value == null) continue;
+    if (!(typeof value === "number" || (typeof value === "string" && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim()))) ||
+        !Number.isFinite(Math.fround(Number(value)))) {
+      throw invalidBlueprint(`Invalid ${key} value for ${label}.`);
+    }
+  }
+}
+
 function resolveImportIds(rows, key, label) {
-  const sourceIds = rows.map((row) => {
-    return optionalNonnegativeInteger(row[key]);
+  const sourceIds = rows.map(row => {
+    checkPiece(row, label);
+    return importId(row[key], label);
   });
   const offset = sourceIds.includes(0) ? 1 : 0;
   const reserved = new Set();
@@ -138,7 +170,8 @@ function resolveImportIds(rows, key, label) {
   for (const sourceId of sourceIds) {
     if (sourceId == null) continue;
     const resolvedId = sourceId + offset;
-    if (reserved.has(resolvedId)) throw new Error(`Blueprint contains duplicate ${label} ID ${sourceId}`);
+    if (resolvedId > 2147483647) throw invalidBlueprint(`Invalid ${label} ID after remapping.`);
+    if (reserved.has(resolvedId)) throw invalidBlueprint(`Blueprint contains duplicate ${label} ID ${sourceId}`);
     reserved.add(resolvedId);
     sourceToId.set(sourceId, resolvedId);
   }
@@ -155,8 +188,7 @@ function resolveImportIds(rows, key, label) {
   return { ids, sourceToId };
 }
 
-async function insertBuildingInstances(tx, blueprintId, instances) {
-  const { ids } = resolveImportIds(instances, "instance_id", "instance");
+async function insertBuildingInstances(tx, blueprintId, instances, ids) {
   for (let start = 0; start < instances.length; start += BLUEPRINT_IMPORT_BATCH_SIZE) {
     const batch = instances.slice(start, start + BLUEPRINT_IMPORT_BATCH_SIZE);
     for (let i = 0; i < batch.length; i++) {
@@ -172,8 +204,7 @@ async function insertBuildingInstances(tx, blueprintId, instances) {
   }
 }
 
-async function insertBuildingPlaceables(tx, blueprintId, placeables) {
-  const { ids, sourceToId } = resolveImportIds(placeables, "placeable_id", "placeable");
+async function insertBuildingPlaceables(tx, blueprintId, placeables, ids) {
   for (let start = 0; start < placeables.length; start += BLUEPRINT_IMPORT_BATCH_SIZE) {
     const batch = placeables.slice(start, start + BLUEPRINT_IMPORT_BATCH_SIZE);
     for (let i = 0; i < batch.length; i++) {
@@ -187,7 +218,6 @@ async function insertBuildingPlaceables(tx, blueprintId, placeables) {
       );
     }
   }
-  return sourceToId;
 }
 
 async function ensurePlaceableRotationTable(tx) {
@@ -203,12 +233,45 @@ async function ensurePlaceableRotationTable(tx) {
   }
 }
 
-async function insertBuildingPentashields(tx, blueprintId, pentashields, placeableIdMap = new Map()) {
-  for (const ps of pentashields) {
-    const s = ps.scale;
-    if (!Array.isArray(s) || s.length < 3) continue;
-    const sourcePlaceableId = Number(ps.placeable_id);
-    const placeableId = placeableIdMap.get(sourcePlaceableId) ?? (Number.isInteger(sourcePlaceableId) ? sourcePlaceableId : 0);
+const SHIELD_SURFACES = new Set([
+  "Choam_PentashieldSurfaceHorizontal_Placeable",
+  "Choam_PentashieldSurfaceVertical_Placeable"
+]);
+
+function resolveShields(rows, placeables, { ids, sourceToId }) {
+  if (!rows.length) return { rows, repaired: false };
+  const surfaces = new Set();
+  placeables.forEach((piece, index) => {
+    if (SHIELD_SURFACES.has(piece.building_type)) surfaces.add(ids[index]);
+  });
+  const seen = new Set();
+  const links = rows.map(row => {
+    const id = importId(row?.placeable_id, "pentashield");
+    if (id == null || seen.has(id)) throw invalidBlueprint("Missing or duplicate pentashield placeable ID.");
+    seen.add(id);
+    if (!Array.isArray(row.scale) || row.scale.length !== 3 ||
+        !row.scale.every(n => Number.isInteger(n) && n >= 0 && n <= 32767)) {
+      throw invalidBlueprint("Each pentashield needs three valid scale values.");
+    }
+    return id;
+  });
+  const direct = links.map(id => sourceToId.size ? sourceToId.get(id) : id);
+  if (direct.every(id => surfaces.has(id))) {
+    return { rows: rows.map((row, i) => ({ ...row, placeable_id: direct[i] })), repaired: false };
+  }
+
+  // Some legacy files numbered placeables from 1 but left shield links at 0.
+  // Match the entire set including adjacent panels. Moving only the obviously
+  // broken references can assign two different scales to the same panel.
+  const oneBased = sourceToId.size === ids.length && !sourceToId.has(0) && ids.every(id => id <= ids.length);
+  if (oneBased && links.length === surfaces.size && links.every(id => surfaces.has(id + 1))) {
+    return { rows: rows.map((row, i) => ({ ...row, placeable_id: links[i] + 1 })), repaired: true };
+  }
+  throw invalidBlueprint("Pentashield links do not match the shield surfaces. Check the original blueprint before importing.");
+}
+
+async function insertBuildingPentashields(tx, blueprintId, pentashields) {
+  for (const { placeable_id: placeableId, scale: s } of pentashields) {
     await tx.query(`
       insert into dune.building_blueprint_pentashields
         (building_blueprint_id, placeable_id, scale)
@@ -225,13 +288,16 @@ export async function importBlueprint(db, playerPawnId, blueprintFile, fallbackN
   const { online, warning } = await ensureOfflinePlayer(db, playerPawnId);
 
   const bf = blueprintFile;
+  if (!bf || typeof bf !== "object" || !["instances", "placeables", "pentashields"].some(key => Array.isArray(bf[key]))) {
+    throw invalidBlueprint("Blueprint must be an object with instances, placeables, or pentashields array");
+  }
+  for (const key of ["instances", "placeables", "pentashields"]) {
+    if (bf[key] != null && !Array.isArray(bf[key])) throw invalidBlueprint(`Invalid ${key} list.`);
+  }
   const bfName = fallbackName.replace(/\.json$/i, "").replace(/[_\.]/g, " ").trim().replace(/\s+/g, " ") || null;
-  const rawName = bf.name || bf.Name || bf.blueprint_name || bfName || (bf.instances && bf.instances[0]?.building_type) || "Imported Blueprint";
+  const rawName = bf.name || bf.Name || bf.blueprint_name || bfName || bf.instances?.[0]?.building_type || "Imported Blueprint";
   let blueprintName = String(rawName).replace(/[_\.\\]/g, " ").trim().replace(/\s+/g, " ");
 
-  if (!Array.isArray(bf.instances) && !Array.isArray(bf.placeables) && !Array.isArray(bf.pentashields)) {
-    throw new Error("Blueprint must be an object with instances, placeables, or pentashields array");
-  }
   const instances = Array.isArray(bf.instances) ? bf.instances : [];
   const inputPlaceables = Array.isArray(bf.placeables) ? bf.placeables : [];
   const { safe: placeables, removed: removedClaimConsoles } = partitionFiefClaimPlaceables(inputPlaceables);
@@ -242,25 +308,29 @@ export async function importBlueprint(db, playerPawnId, blueprintFile, fallbackN
   // A pentashield row references a blueprint placeable id. If an unsafe claim
   // console carried one, do not leave an orphaned shield row pointing at the
   // removed console (or, worse, at a different remapped placeable).
-  const pentashields = inputPentashields.filter((pentashield) => {
-    const placeableId = optionalNonnegativeInteger(pentashield?.placeable_id);
+  const retainedShields = inputPentashields.filter((pentashield) => {
+    const placeableId = importId(pentashield?.placeable_id, "pentashield");
     return placeableId == null || !removedPlaceableIds.has(placeableId);
   });
+  const instancesPlan = resolveImportIds(instances, "instance_id", "instance");
+  const placeablesPlan = resolveImportIds(placeables, "placeable_id", "placeable");
+  const { rows: pentashields, repaired } = resolveShields(retainedShields, placeables, placeablesPlan);
   const removedPentashields = inputPentashields.length - pentashields.length;
   const hasInstances = instances.length > 0;
   const hasPlaceables = placeables.length > 0;
   const hasPentashields = pentashields.length > 0;
   if (!hasInstances && !hasPlaceables && !hasPentashields) {
     if (removedClaimConsoles.length > 0) {
-      throw new Error("Blueprint contains only a Sub-Fief claim console, which cannot be imported as Solido content");
+      throw invalidBlueprint("Blueprint contains only a Sub-Fief claim console, which cannot be imported as Solido content");
     }
-    throw new Error("Blueprint has no instances, placeables, or pentashields");
+    throw invalidBlueprint("Blueprint has no instances, placeables, or pentashields");
   }
 
   const safetyWarning = removedClaimConsoles.length > 0
     ? `Removed ${removedClaimConsoles.length} Sub-Fief claim console${removedClaimConsoles.length === 1 ? "" : "s"} from the blueprint for safety.${removedPentashields ? ` Removed ${removedPentashields} linked pentashield row${removedPentashields === 1 ? "" : "s"}.` : ""}`
     : "";
-  const warnings = [online ? warning : "", safetyWarning].filter(Boolean);
+  const warnings = [online ? warning : "", safetyWarning,
+    repaired ? "Corrected legacy pentashield links to match their shield surfaces." : ""].filter(Boolean);
   const combinedWarning = warnings.join(" ");
 
   return db.transaction(async (tx) => {
@@ -325,20 +395,19 @@ export async function importBlueprint(db, playerPawnId, blueprintFile, fallbackN
       [blueprintItemStatsJSON(blueprintId, blueprintName), itemId]);
 
     if (instances.length > 0) {
-      await insertBuildingInstances(tx, blueprintId, instances);
+      await insertBuildingInstances(tx, blueprintId, instances, instancesPlan.ids);
     }
-    let placeableIdMap = new Map();
     if (placeables.length > 0) {
       const normalizedPlaceables = bf.designer?.placeableRotationConvention === "native-yaw-y"
         ? placeables
         : normalizeLegacyPlaceableRotations(placeables);
-      placeableIdMap = await insertBuildingPlaceables(tx, blueprintId, normalizedPlaceables);
+      await insertBuildingPlaceables(tx, blueprintId, normalizedPlaceables, placeablesPlan.ids);
       await tx.query(`
         insert into dune.console_blueprint_pitch_first (blueprint_id, item_id) values ($1, $2)
         on conflict (blueprint_id) do update set item_id = excluded.item_id`, [blueprintId, itemId]);
     }
     if (pentashields.length > 0) {
-      await insertBuildingPentashields(tx, blueprintId, pentashields, placeableIdMap);
+      await insertBuildingPentashields(tx, blueprintId, pentashields);
     }
 
     return {

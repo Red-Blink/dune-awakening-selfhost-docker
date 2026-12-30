@@ -27,6 +27,7 @@ const SAMPLE_PLACEABLE = {
   ry: 180
 };
 
+const SHIELD = { ...SAMPLE_PLACEABLE, building_type: "Choam_PentashieldSurfaceVertical_Placeable" };
 const SAMPLE_PENTASHIELD = {
   placeable_id: 1,
   scale: [10, 2, 10]
@@ -279,7 +280,7 @@ test("import blueprint removes small and advanced Sub-Fief claim consoles", asyn
     placeables: [
       { building_type: "Totem_Small_Placeable", placeable_id: 1, x: 0, y: 0, z: 0 },
       { building_type: "totem_placeable", placeable_id: 2, x: 0, y: 0, z: 0 },
-      { ...SAMPLE_PLACEABLE, placeable_id: 3 }
+      { ...SHIELD, placeable_id: 3 }
     ],
     pentashields: [
       { placeable_id: 1, scale: [5, 5, 5] },
@@ -287,7 +288,7 @@ test("import blueprint removes small and advanced Sub-Fief claim consoles", asyn
     ]
   });
 
-  assert.deepEqual(placeables.map((row) => row.type), ["Generator_Placeable"]);
+  assert.deepEqual(placeables.map((row) => row.type), [SHIELD.building_type]);
   assert.deepEqual(pentashields.map((row) => row.placeable_id), [3]);
   assert.equal(result.placeables, 1);
   assert.equal(result.pentashields, 1);
@@ -301,7 +302,7 @@ test("claim consoles without an ID do not remove an unrelated zero-ID pentashiel
   const { db, pentashields } = fakeBlueprintDb([]);
   const result = await importBlueprint(db, 123, {
     instances: [SAMPLE_INSTANCE],
-    placeables: [{ building_type: "Totem_Small_Placeable", placeable_id: null }],
+    placeables: [{ building_type: "Totem_Small_Placeable", placeable_id: null }, { ...SHIELD, placeable_id: 0 }],
     pentashields: [{ placeable_id: 0, scale: [10, 2, 10] }]
   });
 
@@ -361,7 +362,7 @@ test("import preserves roll-only rotations in explicitly marked game blueprints"
 test("import blueprint inserts pentashields with ordinary PostgreSQL scale bounds", async () => {
   const calls = [];
   const { db, pentashields } = fakeBlueprintDb(calls);
-  await importBlueprint(db, 123, { pentashields: [SAMPLE_PENTASHIELD] });
+  await importBlueprint(db, 123, { placeables: [SHIELD], pentashields: [SAMPLE_PENTASHIELD] });
   assert.equal(pentashields.length, 1);
   assert.deepEqual(pentashields[0].scale, [10, 2, 10]);
   const insert = calls.find((call) => call.text.includes("insert into dune.building_blueprint_pentashields"));
@@ -376,7 +377,7 @@ test("import blueprint shifts zero-based IDs and preserves pentashield reference
       { ...SAMPLE_INSTANCE_WALL, instance_id: 1 }
     ],
     placeables: [
-      { ...SAMPLE_PLACEABLE, placeable_id: 0 },
+      { ...SHIELD, placeable_id: 0 },
       { ...SAMPLE_PLACEABLE, placeable_id: 1 }
     ],
     pentashields: [{ placeable_id: 0, scale: [10, 2, 10] }]
@@ -433,7 +434,7 @@ test("export blueprint returns full JSON structure", async () => {
   await importBlueprint(db, 123, {
     name: "Export Test",
     instances: [SAMPLE_INSTANCE, SAMPLE_INSTANCE_WALL],
-    placeables: [SAMPLE_PLACEABLE],
+    placeables: [SHIELD],
     pentashields: [SAMPLE_PENTASHIELD]
   });
   const result = await exportBlueprint(db, 101);
@@ -559,13 +560,12 @@ test("import blueprint batches 51+ instances correctly", async () => {
   assert.equal(instances.length, 51);
 });
 
-test("import blueprint with pentashield only succeeds", async () => {
-  const { db, pentashields } = fakeBlueprintDb([]);
-  const result = await importBlueprint(db, 123, {
+test("shield metadata alone cannot create an empty Solido", async () => {
+  const { db, items, blueprints } = fakeBlueprintDb([]);
+  await assert.rejects(importBlueprint(db, 123, {
     pentashields: [SAMPLE_PENTASHIELD, { placeable_id: 2, scale: [5, 1, 5] }]
-  });
-  assert.ok(result.ok);
-  assert.equal(pentashields.length, 2);
+  }), { statusCode: 400 });
+  assert.equal(items.length + blueprints.length, 0);
 });
 
 // ── new tests ──────────────────────────────────────────────
@@ -787,19 +787,68 @@ test("importBlueprint produces valid item stats JSON structure", async () => {
   assert.equal(stats.FItemStackAndDurabilityStats[1].DecayedMaxDurability, 0);
 });
 
-test("importBlueprint pentashields skips entries with bad scale", async () => {
-  const { db, pentashields } = fakeBlueprintDb([]);
-  await importBlueprint(db, 123, {
+test("reject malformed shield scales before writing any part of the blueprint", async () => {
+  const { db, items, blueprints } = fakeBlueprintDb([]);
+  for (const scale of [null, [1], [1,2,3,4], [-1,1,2], [0.5,2,3], [1,1,32768]]) {
+    await assert.rejects(importBlueprint(db, 123, {
+      placeables: [SHIELD, SHIELD],
+      pentashields: [SAMPLE_PENTASHIELD, { placeable_id: 2, scale }]
+    }), /scale values/);
+  }
+  assert.equal(items.length + blueprints.length, 0);
+});
+
+test("legacy one-based placeables and zero-based shield references are reconciled together", async () => {
+  const { db, placeables, pentashields } = fakeBlueprintDb([]);
+  const source = {
+    placeables: [
+      { ...SAMPLE_PLACEABLE, placeable_id: "1" },
+      { ...SHIELD, placeable_id: "3", building_type: "Choam_PentashieldSurfaceHorizontal_Placeable" },
+      { ...SHIELD, placeable_id: "2" }
+    ],
     pentashields: [
-      { placeable_id: 1, scale: [10, 2, 10] },
-      { placeable_id: 2, scale: [1] },
-      { placeable_id: 3, scale: [5, 5, 5] },
-      { placeable_id: 4, scale: null }
+      { placeable_id: "1", scale: [30, 10, 20] },
+      { placeable_id: "2", scale: [30, 20, 10] }
     ]
+  };
+  const original = structuredClone(source);
+  const result = await importBlueprint(db, 123, source);
+  assert.match(result.warning, /Corrected legacy/);
+  assert.deepEqual(source, original);
+  assert.deepEqual(placeables.map(p => p.placeable_id), [1, 3, 2]);
+  assert.deepEqual(pentashields.map(p => [p.placeable_id, p.scale]), [[2, [30,10,20]], [3, [30,20,10]]]);
+  const file = await exportBlueprint(db, result.blueprintId);
+  const again = fakeBlueprintDb([]);
+  const second = await importBlueprint(again.db, 123, file);
+  assert.equal(second.warning, undefined);
+  assert.deepEqual(again.pentashields, pentashields);
+});
+
+test("keep valid sparse links and never repair ambiguous, missing or duplicate links", async () => {
+  const { db, items, pentashields } = fakeBlueprintDb([]);
+  const rows = [{ ...SAMPLE_PLACEABLE, placeable_id: 1 }, { ...SHIELD, placeable_id: 2 }, { ...SHIELD, placeable_id: 3 }];
+  for (const links of [[1], [1,1], [3,7], [null], ["not-an-id"]]) {
+    await assert.rejects(importBlueprint(db, 123, {
+      placeables: rows, pentashields: links.map(placeable_id => ({ ...SAMPLE_PENTASHIELD, placeable_id }))
+    }), { statusCode: 400 });
+  }
+  assert.equal(items.length, 0);
+  const result = await importBlueprint(db, 123, {
+    placeables: [...rows, { ...SHIELD, placeable_id: 88 }],
+    pentashields: [{ ...SAMPLE_PENTASHIELD, placeable_id: 88 }]
   });
-  assert.equal(pentashields.length, 2);
-  assert.equal(pentashields[0].placeable_id, 1);
-  assert.equal(pentashields[1].placeable_id, 3);
+  assert.equal(result.warning, undefined);
+  assert.equal(pentashields[0].placeable_id, 88);
+});
+
+test("reject invalid transforms, overflowing IDs and missing types before the transaction", async () => {
+  const { db, items } = fakeBlueprintDb([]);
+  for (const bad of [{ x: "1,2" }, { rotation: "NaN" }, { x: 1e50 }, { y: null }, { z: [] },
+    { instance_id: 2147483648 }, { building_type: "" }]) {
+    await assert.rejects(importBlueprint(db, 123, { instances: [{ ...SAMPLE_INSTANCE, ...bad }] }), { statusCode: 400 });
+  }
+  await assert.rejects(importBlueprint(db, 123, { placeables: [{ ...SHIELD, rx: "Infinity" }] }), /Invalid rx/);
+  assert.equal(items.length, 0);
 });
 
 test("importBlueprint placeable with missing rotation values defaults to 0", async () => {
@@ -855,7 +904,7 @@ test("importBlueprint message includes piece, placeable, and pentashield counts"
   const result = await importBlueprint(db, 123, {
     name: "CountTest",
     instances: [SAMPLE_INSTANCE, SAMPLE_INSTANCE_WALL],
-    placeables: [SAMPLE_PLACEABLE],
+    placeables: [SHIELD],
     pentashields: [SAMPLE_PENTASHIELD]
   });
   assert.match(result.message, /2 pieces/);

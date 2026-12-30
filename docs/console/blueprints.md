@@ -192,7 +192,8 @@ request at a time.
 - Max files per UI batch: 10 (frontend-enforced, sent sequentially)
 - Player must exist in `dune.player_state`
 - Inventory must exist in `dune.inventories` (type 0)
-- At least one of `instances`, `placeables`, or `pentashields` must be a non-empty array
+- At least one structure or placeable must remain after filtering. Shield scale data alone cannot create a Solido.
+- Each pentashield scale must reference a distinct horizontal or vertical shield surface. If a legacy file numbers every placeable from 1 but every shield reference from 0, the Console repairs the links only when the entire corrected set matches the surfaces. Unresolved links fail before creating an inventory item.
 - `Totem_Small_Placeable` and `Totem_Placeable` claim consoles are removed before import; linked pentashield rows are removed with them
 - A blueprint containing only a claim console is rejected instead of creating an empty Solido item
 - Player can be online — import succeeds with relog warning
@@ -369,7 +370,7 @@ No SQL string concatenation with user input.
 |-------|-----------|
 | `player_id` | Must be numeric, > 0 (`Number.isFinite`) |
 | Blueprint file | Must parse as valid JSON |
-| Blueprint content | At least one of `instances`, `placeables`, `pentashields` must be a non-empty array |
+| Blueprint content | At least one structure or placeable, finite transforms, and valid shield links and scales |
 | Blueprint ID (delete/export) | Must be numeric, > 0 |
 | Upload size | Max 32 MB enforced by `readMultipartForm` |
 | Name field | String cast + sanitization before DB insertion |
@@ -441,8 +442,8 @@ Covers A01-A10 static analysis checks for the blueprint API surface.
 - **Fixed**: `PlayerBaseBackupId` added to stats JSON to match live solido format
 - **Fixed**: Console imports retain the ordinary PostgreSQL array bounds verified before v1.4.26; the database-update repair targets only Console-owned imports and never rewrites native Funcom Blueprint rows
 - **Fixed**: The game projects equipment using `X,Y,Z,Pitch,Yaw,Roll`. New Console imports store the Solido JSON `rx,ry,rz` angles in that order. The Console records the layout alongside each new import so exporting it preserves the same angles. Older and native rows retain their existing export behavior. To replace an affected Solido, export and reimport it, or import the original file again. Existing projections stay at their saved positions and angles.
-- **Verification needed**: Test with different blueprints and map types
-- **Remaining root cause candidates**: hologram flag interaction, `building_blueprint_map` empty, invalid building types on target map
+- **Import safeguards** cover mismatched legacy shield references and malformed transform data. Existing items are unchanged. Import the original file again to create a corrected copy. A successful database round trip does not verify the in-game preview.
+- **Verification needed** on an isolated world with a reproducible game build and map. Compare the same blueprint before and after import, including a native control. The native save function also writes an empty map name and enables holograms. Neither field alone identifies a damaged blueprint.
 
 ### Volume Validation
 

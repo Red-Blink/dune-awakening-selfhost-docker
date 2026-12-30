@@ -6907,6 +6907,7 @@ async function blueprintImportRoute(req, res) {
     } catch {
       return json(res, 400, { error: "Invalid blueprint JSON" });
     }
+    if (!blueprintFile || typeof blueprintFile !== "object") return json(res, 400, { error: "Invalid blueprint JSON" });
     const hasInstances = Array.isArray(blueprintFile.instances) && blueprintFile.instances.length > 0;
     const hasPlaceables = Array.isArray(blueprintFile.placeables) && blueprintFile.placeables.length > 0;
     const hasPentashields = Array.isArray(blueprintFile.pentashields) && blueprintFile.pentashields.length > 0;
@@ -6917,6 +6918,7 @@ async function blueprintImportRoute(req, res) {
     audit(config, req, "blueprints.import", { playerPawnId, result });
     return json(res, 200, result);
   } catch (error) {
+    if (error.statusCode === 400) return json(res, 400, { ok: false, error: redact(error.message) });
     if (error.unsupported) return json(res, 501, { supported: false, error: redact(error?.message || "Unexpected error.") });
     return json(res, 500, { ok: false, error: redact(error?.message || "Unexpected error.") });
   }
