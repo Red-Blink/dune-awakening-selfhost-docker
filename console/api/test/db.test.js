@@ -2213,8 +2213,10 @@ test("player vitals derives max health from every Vitality passive tier boundary
 test("manual currency row edit uses game balance function", async () => {
   const calls = [];
   const db = {
+    transaction: (fn) => fn(db),
     query: async (text, values = []) => {
       calls.push({ text, values });
+      if (text.includes("from dune.player_state") && text.includes("for update")) return { rows: [{ online_status: "Offline" }] };
       if (text.includes("information_schema.columns")) {
         return { rows: [
           { name: "player_controller_id" },
@@ -2242,8 +2244,10 @@ test("manual currency row edit uses game balance function", async () => {
 test("manual currency row edit uses the current wallet enum function", async () => {
   const calls = [];
   const db = {
+    transaction: (fn) => fn(db),
     query: async (text, values = []) => {
       calls.push({ text, values });
+      if (text.includes("from dune.player_state") && text.includes("for update")) return { rows: [{ online_status: "Offline" }] };
       if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
       if (text.includes("to_regprocedure")) {
         return { rows: [{ exists: String(values[0]).includes("dune.virtualwallettype") }] };
@@ -12394,8 +12398,10 @@ test("manual balance edit computes the Solari delta in BigInt across 2^31 and 2^
   for (const { from, to, delta } of cases) {
     const calls = [];
     const db = {
+      transaction: (fn) => fn(db),
       query: async (text, values = []) => {
         calls.push({ text, values });
+        if (text.includes("from dune.player_state") && text.includes("for update")) return { rows: [{ online_status: "Offline" }] };
         if (text.includes("information_schema.columns")) {
           return { rows: [{ name: "player_controller_id" }, { name: "currency_id" }, { name: "balance" }] };
         }

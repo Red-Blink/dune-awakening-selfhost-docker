@@ -376,6 +376,9 @@ export async function tablePreview(db, schema, table, limit = 50, offset = 0, fi
 
 export async function updateTableRow(db, schema, table, rowId, values = {}) {
   // The caller may already hold a transaction (the inventory edit does): then it calls applyTableRowUpdate directly.
+  if (schema === "dune" && table === "player_virtual_currency_balances") {
+    return db.transaction((tx) => applyTableRowUpdate(tx, schema, table, rowId, values));
+  }
   if (schema === "dune" && table === "items" && typeof db.transaction === "function") {
     return db.transaction((tx) => applyTableRowUpdate(tx, schema, table, rowId, values));
   }
@@ -1055,8 +1058,24 @@ function rowWhereSql(rowRef, offset = 0, qualifier = "") {
   return rowRef.columns.map((key, index) => `${prefix}${quoteIdentifier(key)} = $${offset + index + 1}`).join(" and ");
 }
 
+// The running map can save its in-memory wallet over a database edit on transfer or logout.
+// Hold the state row until commit. Never treat a missing or transitional status as offline.
+async function lockOfflineWalletOwner(tx, controllerId, player) {
+  const state = await tx.query(`
+    select online_status::text as online_status
+    from dune.player_state
+    where player_controller_id = $1${player ? " and id = $2 and player_pawn_id = $3" : ""}
+    for update`, player ? [controllerId, player.playerStateId, player.actorId] : [controllerId]);
+  if (!controllerId || state.rows.length !== 1 || state.rows[0].online_status !== "Offline") {
+    throw Object.assign(new Error("Currency changes require the player to be fully offline. Wait for logout to finish, then refresh and try again."), {
+      conflict: true, code: "CURRENCY_REQUIRES_OFFLINE"
+    });
+  }
+}
+
 async function updateCurrencyBalanceViaGameFunction(db, safeTable, rowRef, values) {
-  const current = await db.query(`select player_controller_id, currency_id, balance from ${safeTable} where ${rowWhereSql(rowRef)}`, rowRef.params);
+  const selectWallet = `select player_controller_id, currency_id, balance from ${safeTable} where ${rowWhereSql(rowRef)}`;
+  const current = await db.query(selectWallet, rowRef.params);
   const row = current.rows[0];
   if (!row) return { ok: true, updatedRows: 0, schema: "dune", table: "player_virtual_currency_balances" };
   const controllerId = intParam(values.player_controller_id ?? row.player_controller_id, "player controller id", 1);
@@ -1068,7 +1087,13 @@ async function updateCurrencyBalanceViaGameFunction(db, safeTable, rowRef, value
   if (String(controllerId) !== String(row.player_controller_id) || String(currencyId) !== String(row.currency_id)) {
     throw new Error("Currency row editing can change balance only. Edit player_controller_id or currency_id with explicit SQL if needed.");
   }
-  const oldBalance = BigInt(String(row.balance ?? 0));
+  await lockOfflineWalletOwner(db, controllerId);
+  // Another offline adjustment may have committed while we waited for the owner lock.
+  const locked = (await db.query(`${selectWallet} for update`, rowRef.params)).rows[0];
+  if (!locked || locked.player_controller_id !== row.player_controller_id || locked.currency_id !== row.currency_id) {
+    throw Object.assign(new Error("The wallet row changed. Refresh the table and try again."), { conflict: true });
+  }
+  const oldBalance = BigInt(String(locked.balance ?? 0));
   const newBalance = BigInt(String(values.balance ?? 0));
   const delta = newBalance - oldBalance;
   if (delta !== 0n) {
@@ -1078,17 +1103,8 @@ async function updateCurrencyBalanceViaGameFunction(db, safeTable, rowRef, value
       await db.query("select dune.adjust_player_virtual_currency_balance($1::bigint, $2::smallint, $3::bigint)", [controllerId, currencyId, delta.toString()]);
     }
   }
-  const state = await db.query(`
-    select coalesce(online_status::text, 'Offline') as online_status
-    from dune.player_state
-    where player_controller_id = $1
-    limit 1`, [controllerId]);
-  const onlineStatus = state.rows[0]?.online_status || "Offline";
-  const online = String(onlineStatus).toLowerCase() === "online";
   const direction = delta < 0n ? "lowered" : delta > 0n ? "increased" : "saved";
-  const message = online
-    ? `Currency balance was ${direction} in the database and the known game balance function was called. This player is online, so the running server may keep showing the old value until the player relogs or the affected map/server is restarted.`
-    : `Currency balance was ${direction} in the database and will be loaded when the player next joins.`;
+  const message = `Currency balance was ${direction} in the database and will be loaded when the player next joins.`;
   return { ok: true, updatedRows: 1, schema: "dune", table: "player_virtual_currency_balances", message };
 }
 
@@ -7179,6 +7195,7 @@ export async function addCurrency(db, id, { currencyId = 0, amount }) {
   const currency = await resolveCurrency(db, currencyId);
   return db.transaction(async (tx) => {
     const player = await resolvePlayerMutationTarget(tx, id);
+    await lockOfflineWalletOwner(tx, player.controllerId, player);
     if (currency.mode === "enum") {
       await tx.query("select dune.adjust_player_virtual_currency_balance($1::bigint, $2::dune.virtualwallettype, $3::bigint)", [player.controllerId, currency.dbValue, delta]);
     } else {
@@ -7194,9 +7211,7 @@ export async function addCurrency(db, id, { currencyId = 0, amount }) {
       currencyId: currency.id,
       amount: delta,
       balance: balance.rows[0] || null,
-      message: playerOnline(player)
-        ? `${currency.label} was updated in the database. The player may need to relog before the new balance appears in-game.`
-        : `${currency.label} was updated in the database and will be loaded when the player next joins.`
+      message: `${currency.label} was updated in the database and will be loaded when the player next joins.`
     };
   });
 }

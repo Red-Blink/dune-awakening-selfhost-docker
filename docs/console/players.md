@@ -68,10 +68,12 @@ Four collapsible boxes; Quick Rewards is open by default.
 | Give Water (10 `WaterPack_Consumable`) | Online | `POST …/give-item-id` | `players:give-item` |
 | Refill Container | Online | `POST …/refill-water` | `players:repair` |
 | Give XP | Online | `POST …/add-xp` | `players:grant` |
-| Adjust Currency | Either. Enter a positive whole number to give credit or a negative number to subtract it. Review the character, currency and amount before confirming a deduction. The player may need to log in again. | `POST …/add-currency` | `players:grant` |
+| Adjust Currency | Offline only. Wait for the player to log out completely, then refresh the character. Enter a positive whole number to give credit or a negative number to subtract it. Review the character, currency and amount before confirming a deduction. The new balance applies on next login. | `POST …/add-currency` | `players:grant` |
 | Give Ice | Online | `POST …/give-item-id` | `players:give-item` |
 | Give Intel | Offline; never exceeds the game's spendable cap and does not purchase Research | `POST …/add-intel` | `players:grant` |
 | Give Faction Reputation (only when the character has an assigned faction) | Offline | `POST …/add-faction-reputation` | `players:grant` |
+
+**Wallet changes** require an offline character because the game can overwrite a live edit on map change or logout. The Console checks again when saving, including in the database row editor. If the player reconnects, wait for logout and retry the adjustment. Addon currency rewards stay pending and retry automatically.
 
 **Give Ice** gives the `ProcessedIce` item to the player's inventory, the same as choosing Processed Ice under Give Items; its info tooltip explains that Ice is an item (stacks up to 5000), not a wallet currency. The amount field's range is 1 to 5000; the button only checks that the amount is at least 1, and the route itself accepts up to 1,000,000.
 

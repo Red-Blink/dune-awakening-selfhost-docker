@@ -3944,8 +3944,8 @@ async function dbJson(res, fn, headers) {
   try {
     return json(res, 200, await fn(), headers);
   } catch (error) {
-    const payload = apiErrorPayload(error, error.unsupported ? 501 : 500);
-    return json(res, payload.status, { supported: false, ...payload.body }, headers);
+    const payload = apiErrorPayload(error, error.unsupported ? 501 : error.conflict ? 409 : 500);
+    return json(res, payload.status, { supported: false, ...payload.body, ...conflictCode(error) }, headers);
   }
 }
 

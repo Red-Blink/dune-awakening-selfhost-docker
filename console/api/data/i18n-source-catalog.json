@@ -4535,7 +4535,7 @@
     "Use Saved Passphrase",
     "Use Tailscale for Dune",
     "Use a credit name of up to 60 plain-text characters.",
-    "Use a minus sign to subtract. Relog required.",
+    "Use a minus sign to subtract. Changes apply on next login.",
     "Use a short-lived token with device removal permission. The Console won’t save it. Revoke it after use.",
     "Use inherited or game defaults",
     "Use only letters, numbers, dots, and hyphens.",
@@ -8567,7 +8567,7 @@
           "Subtract",
           "Give",
           "Enter a nonzero whole number between -1,000,000,000,000 and 1,000,000,000,000.",
-          "Use a minus sign to subtract. Relog required."
+          "Use a minus sign to subtract. Changes apply on next login."
         ]
       }
     ],
@@ -25837,7 +25837,7 @@
         "nearby": [
           "Give",
           "Adjust Currency",
-          "Use a minus sign to subtract. Relog required.",
+          "Use a minus sign to subtract. Changes apply on next login.",
           "Solari Credit"
         ]
       }
@@ -57309,9 +57309,9 @@
     "Scrip": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 265,
+        "line": 264,
         "nearby": [
-          "Use a minus sign to subtract. Relog required.",
+          "Use a minus sign to subtract. Changes apply on next login.",
           "Solari Credit",
           "Repair Items",
           "Back Up and Repair"
@@ -61458,10 +61458,10 @@
     "Solari Credit": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 265,
+        "line": 264,
         "nearby": [
           "Enter a nonzero whole number between -1,000,000,000,000 and 1,000,000,000,000.",
-          "Use a minus sign to subtract. Relog required.",
+          "Use a minus sign to subtract. Changes apply on next login.",
           "Scrip",
           "Repair Items"
         ]
@@ -70147,7 +70147,7 @@
         ]
       }
     ],
-    "Use a minus sign to subtract. Relog required.": [
+    "Use a minus sign to subtract. Changes apply on next login.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
         "line": 186,

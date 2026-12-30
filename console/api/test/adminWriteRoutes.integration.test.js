@@ -47,9 +47,9 @@ esac
       ADMIN_STATIC_DIR: join(root, "console/web/dist") });
     try {
       const base = await service.ready;
-      async function request(path, body) {
+      async function request(path, body, method = "POST") {
         const response = await fetch(base + path, body ? {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+          method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
         } : {});
         return { status: response.status, data: await response.json() };
       }
@@ -136,6 +136,40 @@ const PLAYER_SCHEMA = `
   insert into dune.accounts values (71002, '000000000000AA01', 'Example#123');
   insert into dune.player_state values (5, 71001, 71002, 7, 'Online', 'Example');
 `;
+
+test("wallet and database editor routes refuse online writes and allow offline Solari changes", async t => {
+  await withConsole(t, async ({ pool, request }) => {
+    const deduct = () => request("/api/players/71001/add-currency", {
+      amount: -100, currencyId: 0, confirmation: "ADD CURRENCY"
+    });
+    const edit = () => request("/api/database/tables/dune/player_virtual_currency_balances/row", {
+      rowId: JSON.stringify({ pk: { player_controller_id: 7, currency_id: 0 } }), values: { balance: 50 }
+    }, "PATCH");
+    const balance = async () => (await pool.query("select balance from dune.player_virtual_currency_balances")).rows[0].balance;
+    for (const write of [deduct, edit]) {
+      const refused = await write();
+      assert.equal(refused.status, 409, refused.data.error);
+      assert.equal(refused.data.code, "CURRENCY_REQUIRES_OFFLINE");
+      assert.match(refused.data.error, /fully offline/);
+      assert.equal(await balance(), "100");
+    }
+    await pool.query("update dune.player_state set online_status = 'Offline'");
+    assert.equal((await deduct()).status, 200);
+    assert.equal(await balance(), "0");
+    assert.equal((await edit()).status, 200);
+    assert.equal(await balance(), "50");
+  }, PLAYER_SCHEMA + `
+    create table dune.player_virtual_currency_balances (
+      player_controller_id bigint, currency_id smallint, balance bigint, primary key (player_controller_id, currency_id)
+    );
+    insert into dune.player_virtual_currency_balances values (7, 0, 100);
+    create function dune.get_solaris_id() returns smallint language sql as $$ select 0::smallint $$;
+    create function dune.adjust_player_virtual_currency_balance(bigint, smallint, bigint)
+      returns void language sql as $$
+        update dune.player_virtual_currency_balances set balance = balance + $3 where player_controller_id = $1 and currency_id = $2;
+      $$;
+  `);
+});
 
 test("manual Care Package resolves the player before a claim, delivery or history entry", async t => {
   await withConsole(t, async ({ root, generated, request }) => {

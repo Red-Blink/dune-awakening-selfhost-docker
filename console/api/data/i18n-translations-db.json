@@ -5010,7 +5010,7 @@
     "Subtract",
     "Subtract Currency",
     "Subtract this amount from the player's wallet?",
-    "Use a minus sign to subtract. Relog required."
+    "Use a minus sign to subtract. Changes apply on next login."
   ],
   "translations": {
     "FR": {

@@ -140,7 +140,7 @@ describe("CharacterAdminUI currency schema", () => {
       amount: 100,
       confirmation: "ADD CURRENCY"
     }));
-    expect(await screen.findByText("OfflinePlayer's House Credit was updated. Relog required.")).toBeInTheDocument();
+    expect(await screen.findByText("OfflinePlayer's House Credit was updated.")).toBeInTheDocument();
   });
 });
 

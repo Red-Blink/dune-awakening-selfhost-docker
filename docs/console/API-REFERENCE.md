@@ -533,7 +533,7 @@ The building-set grant route answers `{ "ok": false, "error": "...", "code": "re
 
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
-| POST | `/api/players/{playerId}/add-currency` | Add currency | `currencyId?` (default 0 = Solaris; 1 = House Credit), `amount` (non-zero integer within ±1000000000000; negative subtracts), `confirmation: "ADD CURRENCY"` |
+| POST | `/api/players/{playerId}/add-currency` | Adjust an offline player's wallet. Returns 409 (`CURRENCY_REQUIRES_OFFLINE`) if the player state does not confirm logout. | `currencyId?` (default 0 = Solaris; 1 = House Credit), `amount` (non-zero integer within ±1000000000000; negative subtracts), `confirmation: "ADD CURRENCY"` |
 | POST | `/api/players/{playerId}/add-faction-reputation` | Add faction reputation | `factionId` (integer 1-32767), `amount` (non-zero integer within ±12474), `confirmation: "ADD FACTION REPUTATION"` |
 | POST | `/api/players/{playerId}/faction` | Assign Atreides, Harkonnen, or Neutral | `factionId` (`1` Atreides, `2` Harkonnen, `3` Neutral), `confirmation: "CHANGE PLAYER FACTION"` |
 | POST | `/api/players/{playerId}/add-intel` | Add intel | `amount` (integer 1-1000000000; the balance is capped at 2779), `confirmation: "ADD INTEL"` |
@@ -1205,7 +1205,7 @@ Live sandworms, vehicles, NPCs, civilians, storms and Coriolis state from the op
 | GET | `/api/database/tables/{schema}/{table}/columns` | Get column information | `schema`, `table` |
 | GET | `/api/database/tables/{schema}/{table}/preview` | Preview table data | `schema`, `table`, `limit?` (1-10000, default 50), `offset?`, `filter?` (query: JSON filter tree, max 20 terms) |
 | GET | `/api/database/tables/{schema}/{table}/count` | Get row count | `schema`, `table`, `filter?` (query: JSON filter tree, max 20 terms) |
-| PATCH | `/api/database/tables/{schema}/{table}/row` | Update table row | `rowId` (`__rowid` from the preview), `values` (object) |
+| PATCH | `/api/database/tables/{schema}/{table}/row` | Update table row. Wallet balance edits require an offline player and return 409 if logout cannot be confirmed. | `rowId` (`__rowid` from the preview), `values` (object) |
 | GET | `/api/database/search` | Search database | `q` or `term` (query param) |
 | POST | `/api/database/query` | Run a query. Returns `409` if another write is in progress in this Console process. | `query` (read or write) — see note below |
 | POST | `/api/database/export` | Export query results | `query` (read-only SELECT/WITH/SHOW/EXPLAIN) |

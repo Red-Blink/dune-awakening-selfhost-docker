@@ -183,7 +183,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   const currencyLabel = "Adjust Currency";
   const currencyDescription = currencyDelta === null && !["", "-"].includes(playerAdmin_currencyForm.quantity.trim())
     ? "Enter a nonzero whole number between -1,000,000,000,000 and 1,000,000,000,000."
-    : "Use a minus sign to subtract. Relog required.";
+    : "Use a minus sign to subtract. Changes apply on next login.";
   const playerAdmin_intelForm = useItemGiveForm({ defaultQuantity: "100", maxQuantity: Number.MAX_SAFE_INTEGER });
   const playerAdmin_iceForm = useItemGiveForm({ defaultQuantity: "100" });
   const playerAdmin_factionForm = useItemGiveForm({ defaultQuantity: "100", maxQuantity: Number.MAX_SAFE_INTEGER });
@@ -260,8 +260,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   }, [playerAdmin_itemName, playerAdmin_itemId, playerAdmin_selectedItem?.category, playerAdmin_selectedItem?.source, playerAdmin_augmentCatalog]);
   const playerAdmin_profile = (detail?.player && typeof detail.player === "object" ? detail.player : fallback) as Record<string, unknown>;
   const playerAdmin_capabilities = (detail?.capabilities && typeof detail.capabilities === "object" ? detail.capabilities : {}) as Record<string, unknown>;
-  const playerAdmin_currencyOptions = (Array.isArray(detail?.currencyOptions) && detail.currencyOptions.length
-    ? detail.currencyOptions
+  const playerAdmin_currencyOptions = (Array.isArray(detail?.currencyOptions) && detail.currencyOptions.length ? detail.currencyOptions
     : [{ id: 0, label: "Solari Credit" }, { id: 1, label: "Scrip" }]) as CurrencyOption[];
   const playerAdmin_selectedCurrency = playerAdmin_currencyOptions.find((option) => String(option.id) === playerAdmin_currencyType) || playerAdmin_currencyOptions[0];
   const playerAdmin_faction = playerAssignedFaction(playerAdmin_profile.faction, playerAdmin_profile.faction_assigned);
@@ -269,6 +268,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   const playerStatus = String(firstDefined(playerAdmin_profile.actual_online_status, playerAdmin_profile.online_status, fallback.actual_online_status, fallback.online_status) || "").toLowerCase();
   const playerAdmin_isOnline = playerStatus === "online";
   const repairOffline = playerStatus === "offline";
+  const currencyNote = repairOffline ? currencyDescription : "The player must be fully offline.";
   const playerAdmin_isBanned = Boolean(firstDefined(playerAdmin_profile.is_banned, fallback.is_banned));
   const playerAdmin_canRunLiveAction = Boolean(actionPlayerId) && playerAdmin_isOnline;
   // Say why no augment picker shows for a catalog garment or weapon, instead of hiding it silently.
@@ -378,7 +378,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
     playerAdmin_setActionResult(current => current?.key === "repairItems" ? null : current);
     return () => { itemRepairVersion.current++; };
   }, [dbPlayerId, playerStatus]);
-
+  useEffect(playerAdmin_currencyForm.touch, [playerStatus, playerAdmin_currencyForm.touch]); // Invalidate stale deduction confirmations.
   async function repairItems() {
     if (!dbPlayerId || !repairOffline || playerAdmin_actionResult?.pending) return;
     const version = ++itemRepairVersion.current;
@@ -519,7 +519,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   }, [actionPlayerId, dbPlayerId, playerAdmin_faction?.id, resetFactionGrant]);
   async function playerAdmin_adjustCurrency() {
     const amount = currencyDelta;
-    if (!dbPlayerId || amount === null) return;
+    if (!dbPlayerId || !repairOffline || amount === null) return;
     const { id, label } = playerAdmin_selectedCurrency;
     await playerAdmin_currencyForm.submit(async (isCurrent) => {
       if (amount < 0) {
@@ -538,7 +538,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
         "currency",
         amount < 0 ? `Subtracting ${Math.abs(amount)} ${label} from ${playerName}` : `Giving ${amount} ${label} to ${playerName}`,
         () => playerAdmin_withSummaryRefresh(() => playersApi.addCurrency(dbPlayerId, { currencyId: id, amount, confirmation: "ADD CURRENCY" })),
-        `${playerName}'s ${label} was updated. Relog required.`,
+        `${playerName}'s ${label} was updated.`,
         { actionType: `${currencyActionLabel} ${label}`, target: playerName, amount: String(amount) }
       );
       if (succeeded && isCurrent()) playerAdmin_setCurrencyType("0");
@@ -1621,11 +1621,11 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
             }}>
               {playerAdmin_currencyOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
             </select>
-            <input type="text" dir="ltr" autoComplete="off" aria-label="Currency Amount" aria-description={currencyDescription}
+            <input type="text" dir="ltr" autoComplete="off" aria-label="Currency Amount" aria-description={currencyNote}
               aria-invalid={currencyDelta === null} className="playerAdmin_currencyAmount"
               value={playerAdmin_currencyForm.quantity} onChange={(event) => playerAdmin_currencyForm.setQuantity(event.target.value)} />
           </>, currencyActionLabel, () => void playerAdmin_adjustCurrency(),
-            currencyDelta === null || playerAdmin_currencyForm.submitting || !dbPlayerId, currencyDescription)}
+            !repairOffline || currencyDelta === null || playerAdmin_currencyForm.submitting || !dbPlayerId, currencyNote)}
           {playerAdmin_actionRow("ice", <span className="playerAdmin_labelWithInfo"><span>Give Ice</span><InfoTooltip id="give-ice-help" label="About Give Ice">Ice is not a wallet currency like Solari. In the game it is the Processed Ice item (stacks up to 5000), so this gives that item to the player&apos;s inventory, the same as choosing Processed Ice under Give Items.</InfoTooltip></span>, <input type="number" min="1" step="1" value={playerAdmin_iceForm.quantity} onChange={(event) => playerAdmin_iceForm.setQuantity(event.target.value)} />, "Give", () => void playerAdmin_giveIce(), !playerAdmin_canRunLiveAction || playerAdmin_iceForm.quantityValue === null || playerAdmin_iceForm.submitting, "The player must be online.")}
           {playerAdmin_actionRow("intel", <span className="playerAdmin_labelWithInfo"><span>Give Intel</span><InfoTooltip id="give-intel-help" label="About Give Intel">Adds available Intel while the player is offline and never exceeds the game&apos;s spendable cap. It does not purchase or unlock Research entries. The player should join after the grant before spending it.</InfoTooltip></span>, <input type="number" min="1" step="1" value={playerAdmin_intelForm.quantity} onChange={(event) => playerAdmin_intelForm.setQuantity(event.target.value)} />, "Give", () => void playerAdmin_intelForm.submitQuantity((amount) => playerAdmin_runAction("intel", `Giving ${amount} Intel to ${playerName}`, () => playerAdmin_withSummaryRefresh(() => playersApi.addIntel(dbPlayerId, { amount: amount, confirmation: "ADD INTEL" })), `${playerName}'s Intel was updated and will load on next join.`, { actionType: "Give Intel", target: playerName, amount: String(amount) })), playerAdmin_intelForm.quantityValue === null || playerAdmin_intelForm.submitting || !dbPlayerId || playerAdmin_isOnline, "The player must be offline for this database edit.")}
           {playerAdmin_faction && playerAdmin_actionRow("faction", <span className="playerAdmin_labelWithInfo"><span>Give Faction Reputation</span><InfoTooltip id="faction-reputation-help" label="About Faction Reputation">Faction Reputation affects rank, but Ranks 1–5 also require faction story progression. The player must be offline so the reputation used by vendors can be updated safely.</InfoTooltip></span>, <input type="number" min="1" step="1" max="12474" value={playerAdmin_factionForm.quantity} onChange={(event) => playerAdmin_factionForm.setQuantity(event.target.value)} />, "Give", () => void playerAdmin_factionForm.submitQuantity((amount) => playerAdmin_runAction("faction", `Giving ${amount} ${playerAdmin_faction.name} reputation to ${playerName}`, () => playerAdmin_withSummaryRefresh(() => playersApi.addFactionReputation(dbPlayerId, { factionId: playerAdmin_faction.id, amount: amount, confirmation: "ADD FACTION REPUTATION" })), `${playerName}'s faction reputation and vendor access were synchronized. Estimated rank may be limited by unfinished faction story progression.`, { actionType: "Give Faction Reputation", target: playerAdmin_faction.name, amount: String(amount) })), playerAdmin_factionForm.quantityValue === null || playerAdmin_factionForm.submitting || !dbPlayerId || playerAdmin_isOnline, "The player must be offline for this database edit.")}

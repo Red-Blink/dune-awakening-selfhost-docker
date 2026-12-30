@@ -59,6 +59,30 @@ test("persists offline deliveries and completes them during a later tick", async
   }
 });
 
+test("retries currency after logout and delivers the reward only once", async () => {
+  let now = new Date("2026-09-11T10:00:00Z");
+  let online = true;
+  let credited = 0;
+  const f = fixture({ now: () => now, deliver: async (payload) => {
+    if (online) throw Object.assign(new Error("Player must be offline"), { conflict: true, code: "CURRENCY_REQUIRES_OFFLINE" });
+    credited += payload.amount;
+    return { ok: true };
+  } });
+  try {
+    const reward = { requestId: "wallet-1", type: "currency", playerId: "FLS_1", amount: 100, currencyId: 0 };
+    assert.equal((await f.service.request("battle-pass", reward)).status, "pending");
+    assert.equal(credited, 0);
+    online = false;
+    now = new Date(now.getTime() + 31000);
+    assert.deepEqual(await f.service.tick(), { attempted: 1 });
+    assert.equal((await f.service.request("battle-pass", reward)).status, "delivered");
+    assert.deepEqual(await f.service.tick(), { attempted: 0 });
+    assert.equal(credited, 100);
+  } finally {
+    f.cleanup();
+  }
+});
+
 test("does not bypass the offline retry delay when an addon repeats a pending request", async () => {
   let currentTime = new Date("2026-09-11T10:00:00Z");
   const f = fixture({
