@@ -1,4 +1,4 @@
-.sp-chat-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr) 215px; gap: 16px; align-items: stretch; height: max(520px, calc(100vh - 275px)); }
+.sp-chat-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr) 215px; gap: 16px; align-items: stretch; height: max(520px, calc(var(--sp-view, 100dvh) - 275px)); }
 .sp-chat-side { padding: 12px 10px; overflow-y: auto; scrollbar-width: thin; } .sp-chat-side > div { display: grid; gap: 2px; } .sp-chat-side > div + div { margin-top: 10px; }
 .sp-chat-side h3 { padding: 8px 10px 4px; color: var(--muted); font-size: 12.5px; } .sp-chat-side p { margin: 0; padding: 4px 10px; color: var(--muted); font-size: 12.5px; }
 .sp-shell .sp-chat-side button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; min-height: 40px; padding: 6px 10px; border: 1px solid transparent; border-radius: 10px; background: none; box-shadow: none; color: var(--text-subtle); font-size: 14px; font-weight: 550; line-height: 1.35; text-align: start; }

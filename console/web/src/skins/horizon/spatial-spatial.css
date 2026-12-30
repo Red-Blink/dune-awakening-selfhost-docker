@@ -27,9 +27,9 @@
 .sp-sky i { position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 72%, transparent), color-mix(in srgb, var(--bg) 62%, transparent) 38%, color-mix(in srgb, var(--bg) 92%, transparent)), url("/images/backgrounds/desert-sky.jpg") center / cover; transform: translate3d(calc(var(--sp-px, 0) * -.6vw + var(--sp-space, 0) * -.7vw), calc(var(--sp-py, 0) * -.6vh), 0) scale(1.05); transition: transform .9s var(--sp-out); }
 
 /* ---------- Shell ---------- */
-.sp-shell { position: relative; z-index: 1; display: grid; grid-template-columns: 92px minmax(0, 1fr); min-height: 100vh; transition: scale .4s var(--sp-out), filter .4s, opacity .4s; }
+.sp-shell { position: relative; z-index: 1; display: grid; grid-template-columns: 92px minmax(0, 1fr); min-height: var(--sp-view, 100dvh); transition: scale .4s var(--sp-out), filter .4s, opacity .4s; }
 body:has(> .sp-overlay:not(.leaving)) .sp-shell { scale: .975; filter: blur(4px) saturate(.8); opacity: .6; }
-.sp-rail { position: sticky; top: 14px; align-self: start; z-index: 5; margin: 14px 0 14px 14px; height: calc(100vh - 28px); display: flex; flex-direction: column; gap: 6px; padding: 10px 8px; border: 1px solid var(--sp-line); border-radius: 24px; background: var(--sp-z3); backdrop-filter: blur(22px) saturate(1.2); box-shadow: var(--sp-sh2); overflow: hidden auto; scrollbar-width: none; }
+.sp-rail { position: sticky; top: 14px; align-self: start; z-index: 5; margin: 14px 0 14px 14px; height: calc(var(--sp-view, 100dvh) - 28px); display: flex; flex-direction: column; gap: 6px; padding: 10px 8px; border: 1px solid var(--sp-line); border-radius: 24px; background: var(--sp-z3); backdrop-filter: blur(22px) saturate(1.2); box-shadow: var(--sp-sh2); overflow: hidden auto; scrollbar-width: none; }
 .sp-rail button.sp-brand { display: grid; place-items: center; padding: 4px 0 10px; border: 0; background: none; } .sp-brand img { width: 40px; height: 40px; object-fit: contain; }
 .sp-rail .stack-version-button { align-self: center; min-height: 0; padding: 4px 6px; font-size: 10.5px; border-radius: 8px; text-align: center; margin-bottom: 4px; }
 .sp-rail-nav { position: relative; display: grid; gap: 4px; }
@@ -122,7 +122,7 @@ main.sp-page { padding: 0; } .sp-page > * { min-width: 0; }
 .sp-shell .setting-switch, .modal-overlay .setting-switch { width: auto; min-width: 0; min-height: 36px; padding: 4px; border-color: transparent; background: none; } .setting-switch .setting-switch-track { width: 46px; height: 28px; background: var(--sp-field); } .setting-switch .setting-switch-thumb { top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 10px; background: var(--muted); transition: transform .3s var(--sp-out), width .18s, background .25s; } .setting-switch.on .setting-switch-track { background: color-mix(in srgb, var(--success) 60%, var(--panel)); } .setting-switch.on .setting-switch-thumb { transform: translateX(18px); background: color-mix(in srgb, var(--success-text) 40%, #fff); } .setting-switch:active:not(:disabled) .setting-switch-thumb { width: 26px; } .setting-switch.on:active:not(:disabled) .setting-switch-thumb { transform: translateX(12px); }
 
 /* ---------- Origin Aware Menu ---------- */
-.sp-menu { position: fixed; z-index: 1400; min-width: 224px; max-width: 330px; max-height: calc(100vh - 24px); padding: 6px; overflow: auto; border: 1px solid var(--sp-line-strong); border-radius: 16px; background: color-mix(in srgb, var(--panel) 95%, transparent); backdrop-filter: blur(24px); box-shadow: var(--sp-sh4); animation: sp-origin .32s var(--sp-spring) both; }
+.sp-menu { position: fixed; z-index: 1400; min-width: 224px; max-width: 330px; max-height: calc(var(--sp-view, 100dvh) - 24px); padding: 6px; overflow: auto; border: 1px solid var(--sp-line-strong); border-radius: 16px; background: color-mix(in srgb, var(--panel) 95%, transparent); backdrop-filter: blur(24px); box-shadow: var(--sp-sh4); animation: sp-origin .32s var(--sp-spring) both; }
 @keyframes sp-origin { from { opacity: 0; transform: scale(.4); } 40% { opacity: 1; } }
 .sp-menu hr { margin: 6px 8px; border: 0; border-top: 1px solid var(--border); } .sp-menu-heading { padding: 8px 11px 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .sp-menu .sp-menu-item { position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 11px; width: 100%; min-height: 40px; padding: 8px 11px; border: 0; border-radius: 10px; background: none; color: var(--text); font-size: 14px; font-weight: 500; text-align: start; text-decoration: none; } .sp-menu-item > svg { color: var(--muted-warm); } .sp-menu-item small { display: block; color: var(--text-faint); font-size: 12px; font-weight: 400; } .sp-menu-item kbd, .sp-menu-item .sp-menu-check { margin-left: auto; } .sp-menu .sp-menu-item:is(:hover, :focus-visible):not(:disabled) { background: var(--sp-tint); outline: 0; } .sp-menu .sp-menu-item.danger { color: var(--danger-text); } .sp-menu-item.danger > svg { color: inherit; } .sp-menu-item:disabled { opacity: .45; }
@@ -134,8 +134,8 @@ main.sp-page { padding: 0; } .sp-page > * { min-width: 0; }
 .modal-overlay > [role=dialog]:not(.sp-expanded) { border: 1px solid var(--sp-line-strong); border-radius: 22px; background: var(--sp-z4); box-shadow: var(--sp-sh4); animation: sp-from-origin .38s var(--sp-out) backwards; }
 @keyframes sp-from-origin { from { opacity: 0; translate: calc((var(--sp-origin-x, 50vw) - 50vw) * .35) calc((var(--sp-origin-y, 50vh) - 50vh) * .35); scale: .72; } }
 .sp-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px 12px; overflow: hidden; }
-.sp-dialog { width: min(var(--sp-w, 520px), 100%); max-height: calc(100dvh - 48px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 24px; overflow: auto; } .sp-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .sp-dialog h2 { font-size: 19px; color: var(--title); } .sp-dialog > footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; } .sp-dialog p { margin: 0; }
-.sp-expanded { position: fixed; left: calc((100vw - min(var(--sp-w), 100vw - 24px)) / 2); top: calc((100dvh - min(var(--sp-h), 100dvh - 32px)) / 2); width: min(var(--sp-w), 100vw - 24px); height: min(var(--sp-h), 100dvh - 32px); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--sp-line-strong); border-radius: 22px; background: var(--sp-z4); box-shadow: var(--sp-sh4); }
+.sp-dialog { width: min(var(--sp-w, 520px), 100%); max-height: calc(var(--sp-view, 100dvh) - 48px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 24px; overflow: auto; } .sp-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .sp-dialog h2 { font-size: 19px; color: var(--title); } .sp-dialog > footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; } .sp-dialog p { margin: 0; }
+.sp-expanded { position: fixed; left: calc(((100vw / var(--sp-zoom, 1)) - min(var(--sp-w), (100vw / var(--sp-zoom, 1)) - 24px)) / 2); top: calc((var(--sp-view, 100dvh) - min(var(--sp-h), var(--sp-view, 100dvh) - 32px)) / 2); width: min(var(--sp-w), (100vw / var(--sp-zoom, 1)) - 24px); height: min(var(--sp-h), var(--sp-view, 100dvh) - 32px); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--sp-line-strong); border-radius: 22px; background: var(--sp-z4); box-shadow: var(--sp-sh4); }
 .sp-expanded-head { position: relative; flex: none; padding: 20px 64px 18px 24px; border-bottom: 1px solid var(--border); } .sp-expanded-close { position: absolute !important; top: 14px; right: 14px; z-index: 2; } .sp-expanded-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; gap: 18px; padding: 20px 24px 24px; overflow: auto; overscroll-behavior: contain; animation: sp-arrive .4s .14s var(--sp-out) backwards; } .leaving .sp-expanded-body { opacity: 0; transition: opacity .15s; }
 
 /* ---------- Skeleton Handoff ---------- */
@@ -187,7 +187,7 @@ main.sp-page { padding: 0; } .sp-page > * { min-width: 0; }
 /* ---------- Same type scale as the design: 14px text, quiet labels ---------- */
 .sp-shell, .sp-overlay, .modal-overlay, .sp-menu, .sp-toasts { font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
 .sp-shell :is(p, li, dd, td, label, summary, .muted), .modal-overlay :is(p, li, dd, td, label, summary, .muted) { font-size: inherit; }
-main.sp-page { min-height: calc(100vh - 98px); align-content: start; }
+main.sp-page { min-height: calc(var(--sp-view, 100dvh) - 98px); align-content: start; }
 .sp-shell .app-footer { margin-top: 0; padding-top: 28px; font-size: 12.5px; } .sp-shell .app-footer .stack-version-button { width: auto; margin: 6px auto 0; border-color: var(--border-strong); background: none; color: var(--muted-warm); }
 .sp-page-head p { font-size: 14px; }
 .sp-status { max-width: 260px; } .sp-status-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -210,7 +210,7 @@ main.sp-page { min-height: calc(100vh - 98px); align-content: start; }
 :is(.sp-shell, .modal-overlay) .table-wrap { border: 0; border-radius: 0; background: none; }
 :is(.sp-shell, .modal-overlay) :is(th, table[data-layout] > thead > tr > th) { background: transparent; box-shadow: none; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 12px; font-weight: 600; text-align: start; }
 :is(.sp-shell, .modal-overlay) :is(td, table[data-layout] > tbody > tr > td) { border-bottom-color: var(--sp-rule); }
-@media (max-width: 760px) { main.sp-page { min-height: calc(100vh - 220px); } .sp-topbar-end { gap: 3px; } .sp-topbar .sp-status { gap: 6px; max-width: 46vw; padding-inline: 4px; } .sp-status-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.25; text-align: start; } }
+@media (max-width: 760px) { main.sp-page { min-height: calc(var(--sp-view, 100dvh) - 220px); } .sp-topbar-end { gap: 3px; } .sp-topbar .sp-status { gap: 6px; max-width: 46vw; padding-inline: 4px; } .sp-status-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.25; text-align: start; } }
 .sp-rail-nav > button { line-height: 1.5; } .page-tabs[role=tablist] > button > svg { color: inherit; }
 
 /* ---------- Sign-in ---------- */
@@ -233,3 +233,6 @@ main.sp-page { min-height: calc(100vh - 98px); align-content: start; }
 .sp-shell.sp-floating { display: contents; }
 /* Just above the phone layout the tables need the space between their columns. */
 @media (min-width: 761px) and (max-width: 840px) { .sp-row, .sp-rows-head { gap: 8px; padding-inline: 10px; } }
+/* Very large windows enlarge the whole frame (sizes in spatial/frame.css). --sp-view is the window height in enlarged units. */
+body { --sp-view: calc(100dvh / var(--sp-zoom, 1)); }
+.sp-shell:not(.sp-floating), .sp-floating > *, .sp-dialog, .sp-expanded, .sp-menu, .sp-toasts, .login-screen .sp-login-card { zoom: var(--sp-zoom, 1); }

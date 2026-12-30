@@ -1,4 +1,4 @@
-.sp-logs-layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 16px; align-items: stretch; height: max(520px, calc(100vh - 210px)); }
+.sp-logs-layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 16px; align-items: stretch; height: max(520px, calc(var(--sp-view, 100dvh) - 210px)); }
 .sp-logs-services { padding: 12px 10px; overflow-y: auto; scrollbar-width: thin; }
 .sp-logs-services > div { display: grid; gap: 2px; } .sp-logs-services > div + div { margin-top: 10px; }
 .sp-logs-services h3 { padding: 8px 10px 4px; color: var(--muted); font-size: 12.5px; } .sp-logs-services p { margin: 0; padding: 8px 10px; color: var(--muted); font-size: 13px; } .sp-shell .sp-logs-services > input { width: 100%; margin-bottom: 6px; }

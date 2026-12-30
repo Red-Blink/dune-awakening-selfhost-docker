@@ -1718,7 +1718,7 @@ function LinkedServices({ items, details, disabled, onRestart }: { items: HomeHe
     {items.map((item) => <div className={`sp-chain-link ${normalizeStatus(item.status)}`} key={item.id}>
       <article className="sp-card" {...openable((origin) => setOpen({ id: item.id, origin }), `${item.label} details`)}>{head(item)}</article>
     </div>)}
-    {open && shown && <Expand origin={open.origin} label={shown.label} className={`sp-chain-view ${normalizeStatus(shown.status)}`} header={head(shown)} width={760} height={560} onClose={() => setOpen(null)}>
+    {open && shown && <Expand origin={open.origin} label={shown.label} className={`sp-chain-view ${normalizeStatus(shown.status)}`} header={head(shown)} width={1040} height={(details[shown.id] || []).some((group) => group.rows.length > 8) ? 640 : 330} onClose={() => setOpen(null)}>
       {details[shown.id]?.length || CHAIN_SERVICES[shown.id] ? <ServiceDetails part={shown.id} groups={details[shown.id] || []} disabled={disabled} onRestart={(service) => { setOpen(null); onRestart(service, null); }} /> : <p className="muted">Readiness has not been checked yet.</p>}
     </Expand>}
   </div>;
