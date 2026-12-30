@@ -6602,7 +6602,14 @@
     "Help Keep Dune Docker Running",
     "Maintenance",
     "Options",
-    "Free Skill Points"
+    "Free Skill Points",
+    "Adjust Currency",
+    "Currency Amount",
+    "Enter a nonzero whole number between -1,000,000,000,000 and 1,000,000,000,000.",
+    "Subtract",
+    "Subtract Currency",
+    "Subtract this amount from the player's wallet?",
+    "Use a minus sign to subtract. Changes apply on next login."
   ],
   "translations": {
     "FR": {

@@ -1712,8 +1712,8 @@ async function handleApi(req, res) {
   if (path === "/api/map/markers") return liveMapMarkersRoute(res, url);
   if (path === "/api/map/shipwrecks" && req.method === "GET") return dbJson(res, async () => {
     const { rows } = await duneDb.liveMapPartitions(db);
-    const { map } = duneDb.liveMapConfigPayload("HaggaBasin");
-    return liveMapShipwrecks(url.searchParams.get("partitionId"), rows, map.teleportBounds);
+    const { maps } = duneDb.liveMapConfigPayload();
+    return liveMapShipwrecks(url.searchParams.get("partitionId"), rows, maps);
   }, { "cache-control": "private, no-store" });
   if (path === "/api/map/players") return dbJson(res, () => duneDb.liveMapPlayers(db, url.searchParams.get("map") || ""));
   if (path === "/api/map/bases") return dbJson(res, () => duneDb.liveMapBases(db, url.searchParams.get("map") || ""));
@@ -2376,7 +2376,7 @@ async function liveMapMarkersRoute(res, url) {
     return {
       ...markers,
       ...configPayload,
-      capabilities: { ...markers.capabilities, ...spice.capabilities, ...poi.capabilities, shipwreck_active: activeMap === "HaggaBasin" },
+      capabilities: { ...markers.capabilities, ...spice.capabilities, ...poi.capabilities, shipwreck_active: activeMap === "HaggaBasin" || activeMap === "DeepDesert" },
       knownSubtypes: poi.knownSubtypes || {},
       subtypeLabels: poi.subtypeLabels || {},
       poiYields: poi.poiYields || {},
@@ -4007,8 +4007,8 @@ async function dbJson(res, fn, headers) {
   try {
     return json(res, 200, await fn(), headers);
   } catch (error) {
-    const payload = apiErrorPayload(error, error.unsupported ? 501 : 500);
-    return json(res, payload.status, { supported: false, ...payload.body }, headers);
+    const payload = apiErrorPayload(error, error.unsupported ? 501 : error.conflict ? 409 : 500);
+    return json(res, payload.status, { supported: false, ...payload.body, ...conflictCode(error) }, headers);
   }
 }
 

@@ -175,24 +175,35 @@ three independent layers built by `liveMapSpice()`
   decode-only -- there is no historical pool for it on either map.
 
 `field_id` bit-packs `(x, y, z)` as three 21-bit two's-complement fields
-(`spiceFieldDecode.js`), verified against 350 ground-truth points at 84%
-exact. Every miss is a coordinate whose magnitude exceeds 1,048,575 (the
-21-bit signed limit) -- Deep Desert's real bounds reach roughly 1.27M, so
-the far edge of the map silently wraps and there is no way to detect a
-wrapped result from `field_id` alone. This is why the committed archive's
-ground-truth position always wins over the decode when both are available.
+(`spiceFieldDecode.js`). The largest magnitude that fits is 1,048,575, but the
+Deep Desert reaches 1,270,000 (see [World boundary](#world-boundary)), so a
+coordinate past that limit decodes exactly 1,048,576 units off. Real Deep
+Desert fields sit on multiples of 25 and a wrapped coordinate never does, so
+the Console recognises the wrapped ones and draws them at their real position,
+provided it is inside the world boundary. Positions already saved in
+`learned-spice-locations.json` are corrected as they are read; the file itself
+is not rewritten. Hagga Basin fields follow no such grid and fit
+within the limit, so their decode is used as is. It was checked against the
+game's terrain in December 2026: the decoded height of all 84 spice and 22
+Flour Sand fields known then was within 200 uu of the ground at that spot,
+typically under 10 uu. The committed archive's
+ground-truth position still wins over the decode when both are available.
 
 **Active Shipwrecks** shows orange LIVE icons for small crashed ships in the
-selected Hagga Basin sietch. Select an icon to see the sietch and world
-coordinates. Search for `shipwreck` to narrow the view. The layer starts on
-and follows your default layers and Auto-Refresh settings. Switch it off to
-stop checking for wrecks.
+selected Hagga Basin sietch or Deep Desert partition. Select an icon to see the
+partition and world coordinates. Search for `shipwreck` to narrow the view. The
+layer starts on and follows your default layers and Auto-Refresh settings.
+Switch it off to stop checking for wrecks.
 
 With Auto-Refresh on, the Console checks every 20 seconds while the map is
-visible. Only wrecks still present at an active encounter appear. A count of
-zero means the check completed and found none. The layer reports when the
-map is offline, the game build is unsupported or live positions are unavailable.
-An unavailable reading clears old pins and leaves the other layers working.
+visible. Each pin marks the wreck itself. A sandworm can consume a wreck
+before the encounter ends. Wreck counts and timing vary by map and server
+settings, including whether sandworms are enabled.
+
+A count of zero means the last successful check found no active wrecks in
+the selected partition. If the map is still starting, the game build is
+unsupported or the Console cannot read positions, the layer shows a status
+instead of a count. Old pins disappear and the other layers keep working.
 
 This layer reads encounter and wreck positions from the running map process
 using a read-only, build-specific check inside the map container. It currently
@@ -634,6 +645,39 @@ map does.
   Measured: the grid's per-frame work in the panel went from 0.6-1.8 ms to under
   0.1 ms, with no measurable change in draw time.
 
+### World boundary
+
+The sector grid is a map overlay, not the edge of the world. The Deep Desert
+level is a square centred on (-50,800, -50,800) and 2,438,400 uu wide, with a
+ring of invisible collision panels just inside it:
+
+| Edge | Level bounds | Invisible wall | Sector grid |
+|---|---|---|---|
+| Low X | -1,270,000 | -1,270,000 | -1,268,450 |
+| High X | 1,168,400 | 1,166,352 | 1,158,400 |
+| Low Y | -1,270,000 | -1,267,704 | -1,259,486 |
+| High Y | 1,168,400 | 1,166,601 | 1,163,467 |
+
+The wall cuts across the corners, so its figures are the furthest it reaches on
+each side. A position between the grid and the wall is valid but has no sector.
+
+These come from the game client's own files (December 2026): the bounds and
+panels are in the `DeepDesert_1_OutofBound_PentaShield` sublevel, and
+`DA_DeepDesert_1_FullscreenMapData` gives the in-game map the same size. The
+wall has not been measured in game. Every spice position known at the time,
+2,297 across ten seeds, was inside it.
+
+The other two maps have a closed wall as well, and both are far too small to
+reach the `field_id` limit:
+
+| Map | Invisible wall | Map area in the Console |
+|---|---|---|
+| Hagga Basin | -457,200 to 355,600 on both axes, the same as its level bounds | the same frame plus 1.5% each side |
+| Polar Sink | X -200,264 to 201,135, Y within the map area | -203,200 to 203,200 on both axes |
+
+Do not derive the sector grid from the Deep Desert's square: a ninth of it is 270,933 uu,
+which misses two of the four measured grid lines by 7,000-9,000 uu.
+
 ### Tilt and rotation
 
 While the terrain is drawing, the map can be leaned back up to 60 degrees and
@@ -855,6 +899,8 @@ Feature-level changes to the Live Map, newest first.
 
 | Release | Date | Change |
 |---|---|---|
+| Unreleased | 2026-12 | **Spice and Flour Sand near the Deep Desert's edge** are drawn in their real sector. They were about four sectors off, for example an I2 field shown at E2. |
+| Unreleased | 2026-12 | **Active Shipwrecks** covers the Deep Desert as well as Hagga Basin. |
 | v1.4.74 | 2026-12 | The marker overlay lists what a cave, ecolab, shipwreck, trading post or Polar Sink location yields ("Found here"). `ExplorationPointOfInterest` and `HeatSource` markers from the database show under POI's. |
 | v1.4.74 | 2026-12 | **Hagga Basin redrawn at 8448 px** (the old picture held 1152 px of detail), with detail tiles loaded as the map is magnified and the map rect corrected to the game's own frame plus 1.5% each side, so markers sit on their landmarks and the edge's rock is not cut off. Zoom limit per map (Hagga Basin 6x); the zoom slider is logarithmic. Region outlines and hazard areas (quicksand, drumsand, radiation) are drawn from the game's data instead of being painted into the picture. `hagga-basin.png` is removed. |
 | v1.4.47 | 2026-10 | Instances under 8 pixels across draw with a reduced triangle list built at load: 15-45% less frame time on the views that were slowest. |

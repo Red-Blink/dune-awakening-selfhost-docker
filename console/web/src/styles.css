@@ -1335,6 +1335,9 @@ body.debug .technical-details { display: block; }
 .playerAdmin_actionRow .playerAdmin_fieldSlot, .playerAdmin_actionRow > input, .playerAdmin_actionRow > select, .playerAdmin_actionRow > label, .playerAdmin_actionRow > .playerAdmin_fieldGroup { width: 100%; max-width: 360px; }
 .playerAdmin_actionRow .playerAdmin_fieldGroup { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; align-items: start; }
 .playerAdmin_actionRow .playerAdmin_fieldGroup input, .playerAdmin_actionRow .playerAdmin_fieldGroup select { width: 100%; max-width: none; min-height: 40px; }
+.playerAdmin_actionRow .playerAdmin_fieldGroup:has(.playerAdmin_currencyAmount) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.875rem), 1fr));
+}
 .playerAdmin_actionRow button { width: auto; min-height: 40px; }
 /* white-space: normal is not the no-op it looks like -- both notes can render
    inside an expanded-row-cell <td>, and the global `td { white-space: nowrap }`

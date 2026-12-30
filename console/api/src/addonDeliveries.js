@@ -106,7 +106,8 @@ export function createAddonDeliveryService(config, options = {}) {
       pendingKeys.delete(pendingKey(addonId, processing.requestId));
       return publicDelivery(delivered, false);
     } catch (error) {
-      if (error instanceof AddonDeliveryDeferredError) {
+      const waitingForLogout = processing.payload.type === "currency" && error?.code === "CURRENCY_REQUIRES_OFFLINE";
+      if (error instanceof AddonDeliveryDeferredError || waitingForLogout) {
         const deferredAt = now();
         const pending = { ...processing, status: "pending", updatedAt: deferredAt.toISOString(), nextAttemptAt: new Date(deferredAt.getTime() + DEFERRED_RETRY_MS).toISOString(), lastError: cleanError(error) };
         writeDelivery(path, pending);

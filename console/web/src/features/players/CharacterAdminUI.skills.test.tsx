@@ -135,7 +135,7 @@ describe("CharacterAdminUI currency schema", () => {
     />);
 
     openSection("Quick Rewards");
-    const row = screen.getByText("Give Currency").closest(".playerAdmin_actionRow");
+    const row = screen.getByText("Adjust Currency").closest(".playerAdmin_actionRow");
     expect(row).not.toBeNull();
     const select = row!.querySelector("select") as HTMLSelectElement;
     fireEvent.change(select, { target: { value: "1" } });
@@ -146,7 +146,7 @@ describe("CharacterAdminUI currency schema", () => {
       amount: 100,
       confirmation: "ADD CURRENCY"
     }));
-    expect(await screen.findByText("OfflinePlayer's House Credit was updated. Relog required.")).toBeInTheDocument();
+    expect(await screen.findByText("OfflinePlayer's House Credit was updated.")).toBeInTheDocument();
   });
 });
 

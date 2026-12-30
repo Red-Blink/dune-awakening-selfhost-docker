@@ -522,8 +522,8 @@ describe("PlayersPanel roster actions", () => {
   const on = { actor_id: "1", action_player_id: "one", character_name: "Aster", online_status: "Online", map: "HaggaBasin" };
   const off = { actor_id: "2", action_player_id: "two", character_name: "Brin", online_status: "Offline", map: "HaggaBasin" };
   const done = { task: { id: "t", status: "succeeded", logLines: [] } } as never;
-  const renderRoster = (confirmAction = vi.fn(async () => true)) => {
-    vi.mocked(playersApi.list).mockResolvedValue({ rows: [on, off], totalCount: 2, totalPlayers: 2, capabilities: { statusFilterApplied: true } });
+  const renderRoster = (confirmAction = vi.fn(async () => true), rows: Record<string, unknown>[] = [on, off]) => {
+    vi.mocked(playersApi.list).mockResolvedValue({ rows, totalCount: 2, totalPlayers: 2, capabilities: { statusFilterApplied: true } });
     render(<><PlayersPanel onError={vi.fn()} confirmAction={confirmAction} renderCharacterAdmin={() => null} /><ToastStack /></>);
     return confirmAction;
   };
@@ -588,7 +588,8 @@ describe("PlayersPanel roster actions", () => {
 
   it("gives currency to several players one after another and keeps those it did not reach", async () => {
     vi.mocked(playersApi.addCurrency).mockResolvedValueOnce({ supported: true }).mockRejectedValueOnce(new Error("Wallet is locked.")).mockResolvedValueOnce({ supported: true });
-    renderRoster();
+    // A wallet can only change while its owner is offline.
+    renderRoster(undefined, [{ ...on, online_status: "Offline" }, off]);
     fireEvent.click(await screen.findByRole("button", { name: "Select Aster" }));
     fireEvent.click(screen.getByRole("button", { name: "Select Brin" }));
     fireEvent.click(within(screen.getByRole("toolbar", { name: "Selected Players" })).getByRole("button", { name: "Give…" }));

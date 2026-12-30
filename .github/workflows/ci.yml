@@ -77,6 +77,9 @@ jobs:
         # another suite's connection during database cleanup.
         run: node --test --test-concurrency=1 test/*.test.js
         working-directory: console/api
+      - name: Test the live shipwreck memory reader
+        run: python3 test/liveMapShipwrecks_test.py
+        working-directory: console/api
 
       - name: Test addon companion uninstall against Docker and PostgreSQL
         run: |

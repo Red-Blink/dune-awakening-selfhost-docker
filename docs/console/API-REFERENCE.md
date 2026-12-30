@@ -534,7 +534,7 @@ The building-set grant route answers `{ "ok": false, "error": "...", "code": "re
 
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
-| POST | `/api/players/{playerId}/add-currency` | Add currency | `currencyId?` (default 0 = Solaris; 1 = House Credit), `amount` (non-zero integer within ±1000000000000; negative subtracts), `confirmation: "ADD CURRENCY"` |
+| POST | `/api/players/{playerId}/add-currency` | Adjust an offline player's wallet. Returns 409 (`CURRENCY_REQUIRES_OFFLINE`) if the player state does not confirm logout. | `currencyId?` (default 0 = Solaris; 1 = House Credit), `amount` (non-zero integer within ±1000000000000; negative subtracts), `confirmation: "ADD CURRENCY"` |
 | POST | `/api/players/{playerId}/add-faction-reputation` | Add faction reputation | `factionId` (integer 1-32767), `amount` (non-zero integer within ±12474), `confirmation: "ADD FACTION REPUTATION"` |
 | POST | `/api/players/{playerId}/faction` | Assign Atreides, Harkonnen, or Neutral | `factionId` (`1` Atreides, `2` Harkonnen, `3` Neutral), `confirmation: "CHANGE PLAYER FACTION"` |
 | POST | `/api/players/{playerId}/add-intel` | Add intel | `amount` (integer 1-1000000000; the balance is capped at 2779), `confirmation: "ADD INTEL"` |
@@ -1185,7 +1185,7 @@ coordinate conversion.
 | GET | `/api/map/capabilities` | Get map feature capabilities | None |
 | GET | `/api/map/markers` | Get map markers & configuration (actors, merged with spice/POI rows; response also includes `coriolisSeed`, `coriolisNextCycleAt`, `coriolisSeedStaleSince`, and `coriolisLayout`) | `map?`, `partitionId?`, `static?` (`0` omits static archive/POI rows for lightweight live refreshes) |
 | GET | `/api/map/spice` | Get spice/flour-sand layers (static pool, active blows, flour sand) for a map/partition | `map?`, `partitionId?` (query params) |
-| GET | `/api/map/shipwrecks` | Read active Hagga Basin wrecks for a ready sietch with `maps:read`. Returns `status` (`ready`, `unsupported` or `unavailable`) and `rows` of `shipwreck_active` markers. Only `ready` with empty rows means zero wrecks. | `partitionId` (required) |
+| GET | `/api/map/shipwrecks` | Read active Hagga Basin or Deep Desert wrecks for a ready partition with `maps:read`. Returns `status` (`ready`, `unsupported` or `unavailable`) and `rows` of `shipwreck_active` markers. Only `ready` with empty rows means zero wrecks. | `partitionId` (required) |
 | GET | `/api/map/poi` | Get registry-driven POI layers (ore, scrap, flora, poi, house_representative, trainer, fortress, hazard, enemy) for a map. A row the game's map tooltip data gives a yield to carries `yieldGroup` (by marker kind; on the Polar Sink, by exact place), and the response carries `poiYields`: `{ <group>: [{ id?, name, image? }] }` for the groups the rows use, from `runtime/data/map-poi-yields.json` (absent when that file is missing). `/api/map/markers` always carries `poiYields` (`{}` with `static=0`) | `map?` (query param) |
 | POST | `/api/map/teleport-player` | Teleport a player to coordinates in the player's current ready partition; this never starts a dynamic map or crosses partitions. A position outside the destination map's `teleportBounds` (else its rect) is refused with 400 | `playerId`, `x`, `y`, `z?` (default 5000), `yaw?` (default 0), `partitionId?` (omitted or 0 = player's current partition), `online?` (`true` = live teleport, otherwise offline path) |
 | GET | `/api/map/partitions` | List live-map partitions, including `alive` and `ready` runtime state for stopped dynamic maps | None |
@@ -1221,7 +1221,7 @@ Live sandworms, vehicles, NPCs, civilians, storms and Coriolis state from the op
 | GET | `/api/database/tables/{schema}/{table}/columns` | Get column information | `schema`, `table` |
 | GET | `/api/database/tables/{schema}/{table}/preview` | Preview table data | `schema`, `table`, `limit?` (1-10000, default 50), `offset?`, `filter?` (query: JSON filter tree, max 20 terms) |
 | GET | `/api/database/tables/{schema}/{table}/count` | Get row count | `schema`, `table`, `filter?` (query: JSON filter tree, max 20 terms) |
-| PATCH | `/api/database/tables/{schema}/{table}/row` | Update table row | `rowId` (`__rowid` from the preview), `values` (object) |
+| PATCH | `/api/database/tables/{schema}/{table}/row` | Update table row. Wallet balance edits require an offline player and return 409 if logout cannot be confirmed. | `rowId` (`__rowid` from the preview), `values` (object) |
 | GET | `/api/database/search` | Search database | `q` or `term` (query param) |
 | POST | `/api/database/query` | Run a query. Returns `409` if another write is in progress in this Console process. | `query` (read or write) — see note below |
 | POST | `/api/database/export` | Export query results | `query` (read-only SELECT/WITH/SHOW/EXPLAIN) |

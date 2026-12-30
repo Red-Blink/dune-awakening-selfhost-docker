@@ -176,6 +176,7 @@ export function ItemCatalogCombobox({
   const [highlighted, setHighlighted] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
   const editingSelection = useRef(false);
+  const syncedValue = useRef(value);
   const listId = useMemo(() => `item-combobox-list-${Math.random().toString(36).slice(2)}`, []);
 
   useEffect(() => {
@@ -187,8 +188,12 @@ export function ItemCatalogCombobox({
   // Keeps the visible text in sync when a parent clears the selection (e.g.
   // after a successful give/fill resets the form) without fighting the
   // user's own typing the rest of the time -- only reacts to value becoming
-  // null/changing identity from outside, not to local query edits.
+  // null/changing identity from outside, not to local query edits. The mount
+  // run is skipped: it can land after the first keystroke and wipe it, and
+  // Enter would then pick the first item of the unfiltered list.
   useEffect(() => {
+    if (syncedValue.current === value) return;
+    syncedValue.current = value;
     if (!editingSelection.current) setQuery(value?.name || "");
     editingSelection.current = false;
   }, [value]);
@@ -237,6 +242,9 @@ export function ItemCatalogCombobox({
         choose(results[highlighted]);
       }
     } else if (event.key === "Escape") {
+      // Dismiss only the open list. A second Escape can close the container.
+      event.preventDefault();
+      event.stopPropagation();
       setOpen(false);
     }
   }

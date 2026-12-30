@@ -54,7 +54,7 @@ export function GiveDialog({ players, confirmAction, onDone, onClose }: { player
   async function giveTo(target: PlayerTarget) {
     if (kind === "items") return giveItemTo(target, item!, count, Number(grade));
     if (kind === "money" && currency !== "ice") {
-      if (!target.id) throw new Error("This player has no ID that can be used.");
+      need(false, target);
       const response = await playersApi.addCurrency(target.id, { currencyId: Number(currency), amount: count, confirmation: "ADD CURRENCY" });
       if (response.supported === false) throw new Error(response.reason || "Currency is not available on this server.");
       return undefined;
@@ -111,7 +111,7 @@ export function GiveDialog({ players, confirmAction, onDone, onClose }: { player
     <div className="sp-stack">
       {kind === "items" && <><div className="sp-field"><span>Item</span><ItemTiles picked={(entry) => entry.id === item?.id} disabled={busy} onPick={chooseItem} /></div>{number("Quantity", 5)}
         <details className="sp-more"><summary>Grade</summary><label className="sp-field"><span>Grade</span><ItemGradeSelect value={grade} minGrade={catalogItemMinimumGrade(item)} disabled={busy || !item || item.takesGrade === false} onChange={setGrade} /><small>Only for weapons, armor and tools.</small></label></details></>}
-      {kind === "money" && <><label className="sp-field"><span>Currency</span><select value={currency} disabled={busy} onChange={(event) => { setCurrency(event.target.value); setAmount(DEFAULTS.money); }}>{CURRENCIES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>{number("Amount", 1000, currency === "ice" ? "Given as an item. The player must be online." : "Visible after the next login.")}{chips([1000, 5000, 25000, 100000])}</>}
+      {kind === "money" && <><label className="sp-field"><span>Currency</span><select value={currency} disabled={busy} onChange={(event) => { setCurrency(event.target.value); setAmount(DEFAULTS.money); }}>{CURRENCIES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>{number("Amount", 1000, currency === "ice" ? "Given as an item. The player must be online." : "The player must be offline. Visible after the next login.")}{chips([1000, 5000, 25000, 100000])}</>}
       {kind === "xp" && <><label className="sp-field"><span>Goes To</span><select value={track} disabled={busy} onChange={(event) => setTrack(event.target.value)}>{[CHARACTER_LEVEL, ...TRACKS].map((name) => <option key={name}>{name}</option>)}</select></label>{number("XP", 500, track === CHARACTER_LEVEL ? "The player must be online." : "The player must be offline. Visible after the next login.")}{chips([1000, 2500, 10000])}</>}
       {kind === "water" && <><p className="sp-note"><Droplet size={17} aria-hidden="true" /><span>Gives 10 water packs. The player must be online.</span></p><Setting id="give-containers" title="Fill Water Containers" note="Fills the container the character carries." checked={containers} disabled={busy} onChange={setContainers} /></>}
       {kind === "intel" && <>{number("Intel Points", 50, "Used to unlock research, up to the limit of the game. The player must be offline.")}{chips([50, 100, 500])}</>}
