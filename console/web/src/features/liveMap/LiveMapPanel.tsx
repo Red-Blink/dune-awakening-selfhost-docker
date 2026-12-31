@@ -131,6 +131,16 @@ function HomeTaskResultCard({ result }: { result: HomeTaskResult }) {
   </div>;
 }
 
+/** The one thing on the panel that changes every second. Its clock is kept here, so a tick does not render the map. */
+function CoriolisCountdown({ nextCycleAt }: { nextCycleAt: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [nextCycleAt]);
+  return <strong>{formatCoriolisCountdown(nextCycleAt, now)}</strong>;
+}
+
 export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnicalDetails, onOpenBase, onOpenVehicle }: LiveMapPanelProps) {
   const [mapKey, setMapKey] = useState("HaggaBasin");
   const [mapConfig, setMapConfig] = useState<LiveMapConfig | null>(null);
@@ -214,7 +224,6 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
   // before its parent's, so an effect here that reset the flag on a layout
   // change would undo the readiness the child had just reported.
   const [readyTerrainKey, setReadyTerrainKey] = useState<string | null>(null);
-  const [now, setNow] = useState(() => Date.now());
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const [expandedSubgroups, setExpandedSubgroups] = useState<Record<string, Record<string, boolean>>>({});
   // Section headers (Spice & Resources / Wildlife / World) default to
@@ -329,11 +338,6 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
       window.clearInterval(staticId);
     };
   }, [autoRefresh, mapKey, partitionId]);
-  useEffect(() => {
-    if (!coriolisNextCycleAt) return;
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [coriolisNextCycleAt]);
   useEffect(() => {
     if (!selected) return;
     function handlePointerDown(event: MouseEvent) {
@@ -552,6 +556,20 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
       if (queued) cancelAnimationFrame(queued);
     };
   }, [is3D]);
+  // A render reads the frame itself: its size sets the minimum zoom behind the Zoom readout, and its
+  // scroll decides which way an open popup opens. Neither is state. The countdown's tick used to render
+  // the panel every second and pick up both; this looks as often and renders only if one has changed.
+  const followScroll = Boolean(selected || hoveredMarker || target) || is3D;
+  const renderedViewRef = useRef({ followScroll, key: "" });
+  renderedViewRef.current = { followScroll, key: frameViewKey(frameRef.current, followScroll) };
+  useEffect(() => {
+    if (!coriolisNextCycleAt) return;
+    const id = window.setInterval(() => {
+      const rendered = renderedViewRef.current;
+      if (frameViewKey(frameRef.current, rendered.followScroll) !== rendered.key) setViewTick((n) => n + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [coriolisNextCycleAt]);
   // Leaving the rendered terrain leaves 3D with it.
   useEffect(() => {
     if (!terrainEligible) { setTilt(0); setYaw(0); }
@@ -887,6 +905,8 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
       setTeleportResult({ status: "failed", title: "Teleport Failed", message: friendlyInlineError(error) });
     }
   }
+  // Built once per read, not once per marker per render: a render asks for every drawn marker.
+  const onlinePlayers = useMemo(() => indexOnlinePlayers(markers), [markers]);
   // Layer visibility toggles only hide markers from the map, not from
   // teleport eligibility -- read the raw fetched list, not `visible`/`plotted`.
   // Map and partition are separate running server instances in this
@@ -902,13 +922,9 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
     const targetPartition = marker.partition_id !== undefined && marker.partition_id !== null ? String(marker.partition_id) : partitionId;
     const targetRuntime = partitions.find((row) => String(row.partition_id) === targetPartition);
     if (targetRuntime?.ready === false) return [];
-    return markers.filter((row) => {
-      if (String(row.type).toLowerCase() !== "player") return false;
-      if (liveMapPlayerStatus(row) !== "online") return false;
-      if (String(row.map || "") !== String(map || "")) return false;
-      if (targetPartition && String(row.partition_id) !== String(targetPartition)) return false;
-      return true;
-    });
+    const onMap = onlinePlayers.get(String(map || ""));
+    if (!onMap) return [];
+    return (targetPartition ? onMap.byPartition.get(targetPartition) : onMap.all) || [];
   }
   function openTeleportPicker(marker: LiveMapMarker) {
     const online = onlinePlayersForMarker(marker);
@@ -1024,7 +1040,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
             {activeMap?.key === "DeepDesert" && <div className="key-value-item"><span>Terrain</span><strong title={terrainFallback ? `Showing the flat map: ${terrainFallback}` : undefined}>{
               terrainFallback ? `Flat Map (${titleTerrainReason(terrainFallback)})` : `Layout ${coriolisLayout}`
             }</strong></div>}
-            {coriolisNextCycleAt && <div className="key-value-item"><span>Coriolis Countdown</span><strong>{formatCoriolisCountdown(coriolisNextCycleAt, now)}</strong></div>}
+            {coriolisNextCycleAt && <div className="key-value-item"><span>Coriolis Countdown</span><CoriolisCountdown nextCycleAt={coriolisNextCycleAt} /></div>}
             {/* The seed is only printed at container startup, so between a
                 Coriolis boundary and the next restart the server can't know
                 which seed is live. Possible Spice Locations is suppressed in that
@@ -1472,6 +1488,30 @@ function overlayAnchorClasses(viewportX: number, viewportY: number, frame: HTMLD
 
 
 
+
+/** The online players by the map they are on, then by partition, each list in the order read. */
+function indexOnlinePlayers(markers: LiveMapMarker[]) {
+  const maps = new Map<string, { all: LiveMapMarker[]; byPartition: Map<string, LiveMapMarker[]> }>();
+  for (const row of markers) {
+    if (String(row.type).toLowerCase() !== "player" || liveMapPlayerStatus(row) !== "online") continue;
+    const map = String(row.map || "");
+    let onMap = maps.get(map);
+    if (!onMap) maps.set(map, onMap = { all: [], byPartition: new Map() });
+    onMap.all.push(row);
+    const partition = String(row.partition_id);
+    const inPartition = onMap.byPartition.get(partition);
+    if (inPartition) inPartition.push(row);
+    else onMap.byPartition.set(partition, [row]);
+  }
+  return maps;
+}
+
+/** What a render took from the map frame: its size, and its scroll while something on screen follows that. */
+function frameViewKey(frame: HTMLDivElement | null, withScroll: boolean) {
+  if (!frame) return "";
+  const size = `${frame.clientWidth}x${frame.clientHeight}`;
+  return withScroll ? `${size}@${frame.scrollLeft},${frame.scrollTop}` : size;
+}
 
 function countMarkers(markers: LiveMapMarker[]) {
   return markers.reduce<Record<string, number>>((acc, marker) => {

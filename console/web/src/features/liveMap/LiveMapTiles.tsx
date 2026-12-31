@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { visibleLiveMapTiles, type TileView } from "./liveMapTileSet";
 
 /** How long a tile that failed to load is left out before it is tried again. */
@@ -19,6 +19,15 @@ export function LiveMapTiles({ mapKey, mapWidth, mapHeight, frameRef }: {
   const [view, setView] = useState<ReadView | null>(null);
   const [failed, setFailed] = useState<ReadonlyMap<string, number>>(new Map());
   const [dprChanges, setDprChanges] = useState(0);
+  const [retries, setRetries] = useState(0);
+
+  // A failed tile is asked for again when its time is up, whether or not anything else renders.
+  useEffect(() => {
+    const waits = [...failed.values()].map((at) => at + RETRY_FAILED_MS - Date.now()).filter((wait) => wait > 0);
+    if (!waits.length) return;
+    const id = window.setTimeout(() => setRetries((n) => n + 1), Math.min(...waits));
+    return () => window.clearTimeout(id);
+  }, [failed, retries]);
 
   useLayoutEffect(() => {
     const frame = frameRef.current;
