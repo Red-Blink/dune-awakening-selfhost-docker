@@ -79,8 +79,8 @@ async function settle(ms: number) {
   await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 }
 
-async function open(frameSize?: { width: number; height: number }) {
-  const view = render(<LiveMapPanel onError={vi.fn()} confirmAction={vi.fn().mockResolvedValue(true)} waitForTask={vi.fn()} taskTechnicalDetails={vi.fn()} onOpenBase={vi.fn()} onOpenVehicle={vi.fn()} />);
+async function open(frameSize?: { width: number; height: number }, confirmAction: () => Promise<boolean> = async () => true) {
+  const view = render(<LiveMapPanel onError={vi.fn()} confirmAction={confirmAction} waitForTask={vi.fn()} taskTechnicalDetails={vi.fn()} onOpenBase={vi.fn()} onOpenVehicle={vi.fn()} />);
   const frame = view.container.querySelector<HTMLDivElement>(".live-map-frame")!;
   if (frameSize) {
     Object.defineProperty(frame, "clientWidth", { configurable: true, get: () => frameSize.width });
@@ -168,16 +168,48 @@ it("follows the next read as players go offline and come back", async () => {
   expect(teleportButton()).toBeEnabled();
 });
 
-it("offers every online player on this map when the map reports no partition", async () => {
+it("blocks unbound targets until the partition list returns", async () => {
   served = { partitions: [] };
   const { container } = await open();
-  const everyoneHere = ["Liet", "Stilgar", "Farok", "Harah", "Korba", "Idaho"];
-  expect(offered("POI's: Cave")).toEqual(everyoneHere);
-  // A marker with a partition of its own still takes only the players in it.
-  expect(offered("Base: Second")).toEqual(["Farok"]);
+  expect(offered("POI's: Cave")).toEqual([]);
+  expect(offered("Base: Second")).toEqual([]);
   fireEvent.doubleClick(container.querySelector(".live-map-canvas")!, { clientX: 5, clientY: 5 });
+  expect(teleportButton()).toBeDisabled();
+  expect(liveMapApi.teleportPlayer).not.toHaveBeenCalled();
+  served = {};
+  await settle(5000);
+  await settle(100);
+  expect(teleportButton()).toBeEnabled();
   fireEvent.click(teleportButton());
-  expect(listedPlayers()).toEqual(everyoneHere);
+  expect(listedPlayers()).toEqual(["Liet", "Stilgar"]);
+});
+
+it("closes a stale picker if the selected partition disappears during refresh", async () => {
+  await open();
+  pin("POI's: Cave");
+  fireEvent.click(teleportButton());
+  expect(listedPlayers()).toEqual(["Liet", "Stilgar"]);
+  served = { partitions: [{ ...partitions[0], map: "DeepDesert" }] };
+  await settle(5000);
+  expect(teleportButton()).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
+  expect(liveMapApi.teleportPlayer).not.toHaveBeenCalled();
+});
+
+it("never sends a teleport if partition data is lost during final confirmation", async () => {
+  let approve!: (value: boolean) => void;
+  const pending = new Promise<boolean>((resolve) => { approve = resolve; });
+  const confirmAction = vi.fn(() => pending);
+  await open(undefined, confirmAction);
+  pin("Base: First");
+  fireEvent.click(teleportButton());
+  fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+  expect(confirmAction).toHaveBeenCalledOnce();
+  served = { partitions: [] };
+  await settle(5000);
+  approve(true);
+  await settle(0);
+  expect(liveMapApi.teleportPlayer).not.toHaveBeenCalled();
 });
 
 /** A map with `count` bases and one player, counting how often that player's online status is read. */

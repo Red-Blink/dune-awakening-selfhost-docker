@@ -359,7 +359,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
   }, [selected]);
   useEffect(() => {
     setTeleportPickerFor(null);
-  }, [selected?.type, selected?.id]);
+  }, [selected?.type, selected?.id, mapKey, partitionId]);
   const activeMap = mapConfig || maps[mapKey];
   useEffect(() => {
     const frame = frameRef.current;
@@ -918,14 +918,20 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
   // so fall back to whichever partition the admin is currently viewing,
   // never to "any partition, unconstrained".
   function onlinePlayersForMarker(marker: LiveMapMarker) {
-    const map = activeMap?.actorMap || activeMap?.key || marker.map;
-    const targetPartition = marker.partition_id !== undefined && marker.partition_id !== null ? String(marker.partition_id) : partitionId;
-    const targetRuntime = partitions.find((row) => String(row.partition_id) === targetPartition);
-    if (targetRuntime?.ready === false) return [];
-    const onMap = onlinePlayers.get(String(map || ""));
-    if (!onMap) return [];
-    return (targetPartition ? onMap.byPartition.get(targetPartition) : onMap.all) || [];
+    const map = activeMap?.actorMap || activeMap?.key;
+    const id = String(marker.partition_id ?? partitionId);
+    if (!map || id !== partitionId || !Number.isSafeInteger(Number(id)) || Number(id) <= 0) return [];
+    if (!activePartition || activePartition.ready === false || activePartition.alive === false) return [];
+    return onlinePlayers.get(map)?.get(id) || [];
   }
+  // A refresh or map change can invalidate the destination while confirmation is open.
+  const currentPicker = useRef<((marker: LiveMapMarker, playerId: string) => boolean) | null>(null);
+  useLayoutEffect(() => {
+    const players = teleportPickerFor ? onlinePlayersForMarker(teleportPickerFor) : [];
+    currentPicker.current = players.length ? (marker, id) => marker.id === teleportPickerFor?.id && marker.type === teleportPickerFor.type && players.some((row) => playerMarkerId(row) === id) : null;
+    if (teleportPickerFor && !currentPicker.current) setTeleportPickerFor(null);
+    return () => { currentPicker.current = null; };
+  });
   function openTeleportPicker(marker: LiveMapMarker) {
     const online = onlinePlayersForMarker(marker);
     if (!online.length) {
@@ -956,10 +962,14 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
       ]
     });
     if (!confirmed) return;
+    if (!currentPicker.current?.(marker, targetPlayerId)) {
+      setTeleportResult({ status: "failed", title: "Teleport Failed", message: "Teleport is available only when an online player is already inside this running partition." });
+      return;
+    }
     setTeleportPickerFor(null);
     setTeleportResult({ status: "running", title: "Teleporting Player" });
     try {
-      const teleportPosition = { x, y, z, partitionId: Number(marker.partition_id || partitionId || 0) };
+      const teleportPosition = { x, y, z, partitionId: Number(partitionId) };
       const response = await liveMapApi.teleportPlayer({ playerId: targetPlayerId, ...teleportPosition, yaw: 0, online: true });
       if (response.task) {
         const final = await waitForTask(response.task);
@@ -1491,17 +1501,16 @@ function overlayAnchorClasses(viewportX: number, viewportY: number, frame: HTMLD
 
 /** The online players by the map they are on, then by partition, each list in the order read. */
 function indexOnlinePlayers(markers: LiveMapMarker[]) {
-  const maps = new Map<string, { all: LiveMapMarker[]; byPartition: Map<string, LiveMapMarker[]> }>();
+  const maps = new Map<string, Map<string, LiveMapMarker[]>>();
   for (const row of markers) {
     if (String(row.type).toLowerCase() !== "player" || liveMapPlayerStatus(row) !== "online") continue;
     const map = String(row.map || "");
     let onMap = maps.get(map);
-    if (!onMap) maps.set(map, onMap = { all: [], byPartition: new Map() });
-    onMap.all.push(row);
+    if (!onMap) maps.set(map, onMap = new Map());
     const partition = String(row.partition_id);
-    const inPartition = onMap.byPartition.get(partition);
+    const inPartition = onMap.get(partition);
     if (inPartition) inPartition.push(row);
-    else onMap.byPartition.set(partition, [row]);
+    else onMap.set(partition, [row]);
   }
   return maps;
 }
