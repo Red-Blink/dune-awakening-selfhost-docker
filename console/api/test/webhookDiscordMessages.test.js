@@ -164,8 +164,8 @@ test("a new message starts after ten minutes, after six maps and once all maps s
   assert.deepEqual(await h.tick(11), ["POST 100002"]);
   for (let id = 3; id <= 9; id += 1) h.map({ partitionId: String(id) });
   assert.deepEqual(await h.tick(), ["PATCH 100002", "POST 100003"]);
-  assert.match(h.messages.get("100002"), /6 maps started/);
-  assert.match(h.messages.get("100003"), /2 maps started/);
+  assert.match(h.messages.get("100002"), /6 map instances started/);
+  assert.match(h.messages.get("100003"), /2 map instances started/);
   h.map({ partitionId: "8", action: "stopped" });
   h.map({ partitionId: "9", action: "stopped" });
   h.map({ partitionId: "10" });
@@ -180,7 +180,7 @@ test("stops nobody announced collect in their own message; failed starts are sen
   h.map({ partitionId: "3", action: "start-failed", reason: "Start failed (exit 1)" });
   h.map({ partitionId: "4" });
   assert.deepEqual(await h.tick(), ["POST 100001", "POST 100002", "POST 100003"]);
-  assert.match(h.messages.get("100001"), /2 maps stopped/);
+  assert.match(h.messages.get("100001"), /2 map instances stopped/);
   assert.match(h.messages.get("100002"), /Map failed to start[\s\S]*Start failed \(exit 1\)/);
   assert.match(h.messages.get("100003"), /Map started/);
 });
@@ -201,7 +201,7 @@ test("a deleted message is replaced, and an unreachable Discord loses nothing", 
   assert.equal(h.state().journalQueue[h.hookId].items.length, 1);
   h.respond = null;
   assert.deepEqual(await h.tick(2), ["PATCH 100002"]);
-  assert.match(h.messages.get("100002"), /2 maps started/);
+  assert.match(h.messages.get("100002"), /2 map instances started/);
   assert.deepEqual(h.state().journalQueue, {});
 });
 
@@ -495,4 +495,31 @@ test("generic webhooks get the daily report as data", async () => {
   assert.equal(body.id, "dailyReport:2026-12-30T12:01:00.000Z");
   assert.deepEqual(body.fields, { "Map starts": "1", Restarts: "0", Failures: "0" });
   assert.deepEqual(body.data.topMaps, [{ name: "Wreck of the Tyche", count: 1 }]);
+});
+
+test("one map heading keeps each partition's status when a second instance starts and stops", async () => {
+  for (const [map, name, first, second] of [
+    ["CB_Story_BanditFortress01", "The Broodworks", "27", "79"],
+    ["CB_Ecolab_Bronze_Green_152", "Electricity Lab", "20", "75"]
+  ]) {
+    const h = harness();
+    await h.tick();
+    h.map({ map, partitionId: first });
+    await h.tick();
+    h.map({ map, partitionId: second });
+    assert.deepEqual(await h.tick(), ["PATCH 100001"]);
+    const message = () => h.calls[0].text;
+    assert.equal(message().split(name).length, 2);
+    assert.match(message(), /2 map instances started/);
+    for (const id of [first, second]) assert.ok(message().includes("Partition " + id + " · Started"));
+    h.map({ map, partitionId: second, action: "stopped", reason: "Idle shutdown" });
+    await h.tick();
+    assert.ok(message().includes("Partition " + first + " · Started"));
+    assert.ok(message().includes("Partition " + second + " · Stopped · Idle shutdown"));
+    h.map({ map, partitionId: first, action: "stopped", reason: "Idle shutdown" });
+    await h.tick();
+    assert.match(message(), /2 map instances stopped/);
+    assert.equal(message().split(name).length, 2);
+    for (const id of [first, second]) assert.ok(message().includes("Partition " + id + " · Stopped"));
+  }
 });

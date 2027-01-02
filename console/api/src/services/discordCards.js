@@ -118,6 +118,29 @@ export function mapsCard(maps, updatedAt) {
     return card(color, section(mapPicture(entry.map), `### ${mapName(entry.map)}`, state.filter(Boolean).join(" · "),
       small(plain(entry.source, 80), partition(entry.partitionId), when(entry.stoppedAt || entry.startedAt))));
   }
+  // Group only for display. A stop still belongs to one specific partition.
+  const groups = new Map();
+  for (const entry of maps) {
+    const key = entry.map.toLowerCase();
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(entry);
+  }
+  if (groups.size < maps.length) {
+    const title = !running.length ? `${maps.length} map instances stopped`
+      : running.length === maps.length ? `${maps.length} map instances started`
+      : `${running.length} of ${maps.length} map instances running`;
+    return card(color, text(`## ${running.length ? "🟢" : "⚪"} ${title}`),
+      text(small(shared(maps.map((entry) => entry.source)), `Updated ${when(updatedAt)}`)), line(),
+      ...Array.from(groups.values(), (entries) => {
+        const { map } = entries[0];
+        const states = entries.map((entry) => {
+          const status = entry.stoppedAt ? ["Stopped", plain(entry.reason, 80)] : ["Started"];
+          const detail = [partition(entry.partitionId), ...status, when(entry.stoppedAt || entry.startedAt)].filter(Boolean).join(" · ");
+          return `${entry.stoppedAt ? "⚪" : "🟢"} ${detail}`;
+        });
+        return section(mapPicture(map), `**${mapName(map)}**`, states.join("\n"), small(mapType(map)));
+      }));
+  }
   if (!running.length) {
     return card(color, text(`### ⚪ ${maps.length} maps stopped`), text(maps.map((entry) => mapName(entry.map)).join(" · ")),
       text(small(shared(maps.map((entry) => entry.reason)), when(updatedAt))));
